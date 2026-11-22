@@ -171,25 +171,80 @@ object DockStyle {
         val baseColor: Int
         val baseAlphaPct: Int
         if (isBlur(style)) {
-            // iOS 18 frosted blur: milkier, softer translucent tint driven by dock opacity.
-            baseColor = if (lightWallpaper) 0xFFF4F5F8.toInt() else 0xFF24262C.toInt()
+            // iOS 18 frosted blur: wallpaper-adaptive Monet tint with a soft lift on dark/black
+            // wallpapers so the capsule stays legible even over pure #000000 backgrounds.
+            baseColor = if (lightWallpaper) {
+                resolveAdaptiveTint(
+                    context = context,
+                    neutralBase = 0xFFF4F5F8.toInt(),
+                    accentRatio = 0.14f,
+                    minLightness = 0.86f,
+                    maxLightness = 0.97f,
+                )
+            } else {
+                resolveAdaptiveTint(
+                    context = context,
+                    neutralBase = 0xFF5A5E66.toInt(),
+                    accentRatio = 0.24f,
+                    minLightness = 0.28f,
+                    maxLightness = 0.44f,
+                )
+            }
             baseAlphaPct = if (blurEnabled) {
                 userOpacity
             } else {
-                (userOpacity * 1.4f).roundToInt().coerceIn(0, 100)
+                (userOpacity * 1.3f).roundToInt().coerceIn(0, 100)
             }
         } else {
-            // Liquid Glass: clearer, crisper low-opacity glass tint so wallpaper glows through.
-            baseColor = if (lightWallpaper) Color.WHITE else 0xFF121418.toInt()
-            baseAlphaPct = if (blurEnabled) {
-                (userOpacity * 0.7f).roundToInt().coerceIn(0, 100)
+            // Liquid Glass: clearer low-opacity glass sheen tinted by Monet; lifted lightness on
+            // dark/black wallpapers keeps the smoky glass surface visible over pure black.
+            baseColor = if (lightWallpaper) {
+                resolveAdaptiveTint(
+                    context = context,
+                    neutralBase = Color.WHITE,
+                    accentRatio = 0.16f,
+                    minLightness = 0.88f,
+                    maxLightness = 0.98f,
+                )
             } else {
-                userOpacity
+                resolveAdaptiveTint(
+                    context = context,
+                    neutralBase = 0xFF8C929E.toInt(),
+                    accentRatio = 0.26f,
+                    minLightness = 0.42f,
+                    maxLightness = 0.60f,
+                )
+            }
+            baseAlphaPct = if (blurEnabled) {
+                (userOpacity * 0.6f).roundToInt().coerceIn(0, 100)
+            } else {
+                (userOpacity * 0.85f).roundToInt().coerceIn(0, 100)
             }
         }
         val scaledPct = Translucency.opacity(context, baseAlphaPct)
         val alpha = (scaledPct * 255f / 100f).roundToInt().coerceIn(0, 255)
         return ColorUtils.setAlphaComponent(baseColor, alpha)
+    }
+
+    @ColorInt
+    private fun resolveAdaptiveTint(
+        context: Context,
+        @ColorInt neutralBase: Int,
+        accentRatio: Float,
+        minLightness: Float,
+        maxLightness: Float,
+    ): Int {
+        val accent = try {
+            Themes.getColorAccent(context)
+        } catch (_: RuntimeException) {
+            return neutralBase
+        }
+        val opaqueAccent = ColorUtils.setAlphaComponent(accent, 255)
+        val blended = ColorUtils.blendARGB(neutralBase, opaqueAccent, accentRatio)
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(blended, hsl)
+        hsl[2] = hsl[2].coerceIn(minLightness, maxLightness)
+        return ColorUtils.HSLToColor(hsl)
     }
 
     /**
@@ -229,7 +284,7 @@ object DockStyle {
                 val colors = if (lightWallpaper) {
                     intArrayOf(0xB3FFFFFF.toInt(), 0x4DFFFFFF, 0x29000000)
                 } else {
-                    intArrayOf(0x66FFFFFF, 0x24FFFFFF, 0x42FFFFFF)
+                    intArrayOf(0x80FFFFFF.toInt(), 0x2BFFFFFF, 0x4DFFFFFF)
                 }
                 paint.shader = LinearGradient(
                     0f,
