@@ -51,6 +51,7 @@ import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.util.FolderStyle;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.BaseDragLayer;
 
@@ -200,8 +201,16 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         final float yDistance = initialY - lp.y;
 
         // Set up the Folder background.
-        final int initialColor = Themes.getAttrColor(mContext, R.attr.folderPreviewColor);
-        final int finalColor = Themes.getAttrColor(mContext, R.attr.folderBackgroundColor);
+        final int initialColor;
+        final int finalColor;
+        if (FolderStyle.isStyled(mContext)) {
+            initialColor = FolderStyle.resolvePreviewFillColor(mContext);
+            finalColor = FolderStyle.resolveOpenFillColor(
+                    mContext, mFolder.getBlurBackgroundHelper().isFolderBlurEnabled());
+        } else {
+            initialColor = Themes.getAttrColor(mContext, R.attr.folderPreviewColor);
+            finalColor = Themes.getAttrColor(mContext, R.attr.folderBackgroundColor);
+        }
 
         mFolderBackground.mutate();
         mFolderBackground.setColor(mIsOpening ? initialColor : finalColor);

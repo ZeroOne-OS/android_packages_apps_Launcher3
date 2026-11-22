@@ -138,6 +138,29 @@
         <item>blur</item>
     </string-array>
 
+    <string name="zl_home_folder">Folder</string>
+    <string name="zl_home_folder_style">Folder style</string>
+    <string name="zl_home_folder_style_summary">Choose between the stock folder, Liquid Glass, or iOS 18 frosted blur</string>
+    <string name="zl_home_folder_style_default">Default</string>
+    <string name="zl_home_folder_style_default_summary">Stock solid theme surface for folders</string>
+    <string name="zl_home_folder_style_glass">Glass</string>
+    <string name="zl_home_folder_style_glass_summary">Translucent Monet-tinted glass folders with clear live blur and rim</string>
+    <string name="zl_home_folder_style_blur">Blur (iOS 18)</string>
+    <string name="zl_home_folder_style_blur_summary">Translucent Monet-tinted folders with soft frosted live blur</string>
+    <string name="zl_home_folder_blur_intensity">Folder blur intensity</string>
+    <string name="zl_home_folder_blur_intensity_summary">Adjust blur strength for Glass and iOS 18 open folders</string>
+
+    <string-array name="zl_home_folder_style_entries" translatable="false">
+        <item>@string/zl_home_folder_style_default</item>
+        <item>@string/zl_home_folder_style_glass</item>
+        <item>@string/zl_home_folder_style_blur</item>
+    </string-array>
+    <string-array name="zl_home_folder_style_values" translatable="false">
+        <item>default</item>
+        <item>glass</item>
+        <item>blur</item>
+    </string-array>
+
     <!-- Icons and theming settings -->
     <string name="zl_icons_live_preview">Live preview</string>
     <string name="zl_icons_preview_phone">Phone</string>

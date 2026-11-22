@@ -73,17 +73,17 @@ constructor(
     private val workspaceBlurRenderNodeOutline = Outline()
     private val bounds = Rect()
     private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
-        if (!isBlurEnabled()) null
+        if (!isFolderBlurEnabled()) null
         else
             activityContext.dragLayer.getViewRootImpl()
                 .createBackgroundBlurDrawable()?.apply {
-                    setBlurRadius(folderBlurRadius.toInt())
+                    setBlurRadius(effectiveFolderBlurRadius().toInt())
                     setVisible(false, false)
                 }
     }
 
     override fun prepareToOpenFolder(folder: Folder) {
-        if (!isBlurEnabled()) {
+        if (!isFolderBlurEnabled()) {
             return
         }
 
@@ -116,7 +116,7 @@ constructor(
     }
 
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        if (!isBlurEnabled()) {
+        if (!isFolderBlurEnabled()) {
             return
         }
 
@@ -126,6 +126,10 @@ constructor(
 
     private fun drawWorkspaceBlur(canvas: Canvas, path: Path?, view: View) {
         if (!workspaceBlurRenderNode.hasDisplayList()) {
+            return
+        }
+        val radius = effectiveFolderBlurRadius()
+        if (radius <= 0f) {
             return
         }
         workspaceBlurRenderNode.translationX = -view.left.toFloat()
@@ -148,8 +152,8 @@ constructor(
 
         workspaceBlurRenderNode.setRenderEffect(
             RenderEffect.createBlurEffect(
-                folderBlurRadius,
-                folderBlurRadius,
+                radius,
+                radius,
                 Shader.TileMode.CLAMP
             )
         )
@@ -158,7 +162,13 @@ constructor(
 
     private fun drawCrossWindowBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
         val d = folderBlurDrawable ?: return
+        val radius = effectiveFolderBlurRadius().toInt()
+        if (radius <= 0) {
+            d.setVisible(false, false)
+            return
+        }
 
+        d.setBlurRadius(radius)
         d.setVisible(true, false)
         if (pathWrapper != null) {
             pathWrapper.bounds.roundOut(bounds)
@@ -179,6 +189,16 @@ constructor(
     }
 
     override fun isBlurEnabled(): Boolean = blurState.value && blurScale > 0f
+
+    override fun isFolderBlurEnabled(): Boolean =
+        blurState.value && effectiveFolderBlurRadius() > 0f
+
+    private fun effectiveFolderBlurRadius(): Float =
+        if (FolderStyle.isStyled(context)) {
+            FolderStyle.blurRadiusPx(context).toFloat()
+        } else {
+            folderBlurRadius
+        }
 
     override fun isPopupBlurEnabled(): Boolean = isBlurEnabled() && isHomescreen()
 

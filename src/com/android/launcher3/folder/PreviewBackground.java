@@ -54,6 +54,8 @@ import com.android.launcher3.celllayout.DelegatedCellDrawing;
 import com.android.launcher3.graphics.PathWrapper;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.util.DockStyle;
+import com.android.launcher3.util.FolderStyle;
 import com.android.launcher3.views.ActivityContext;
 
 /**
@@ -99,6 +101,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
     public boolean isClipping = true;
 
     private int mFolderStyle = LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT;
+    private boolean mIsGlassSurface;
+    private boolean mIsLightGlassSurface;
 
     // Drawing / animation configurations
     @VisibleForTesting protected static final float ACCEPT_SCALE_FACTOR = 1.20f;
@@ -177,6 +181,13 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mStrokeColor = ta.getColor(R.styleable.FolderIconPreview_folderIconBorderColor, 0);
         mBgColor = ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0);
         ta.recycle();
+        if (FolderStyle.isStyled(context)) {
+            mBgColor = FolderStyle.resolvePreviewFillColor(context);
+            mIsGlassSurface = FolderStyle.isGlass(context);
+            mIsLightGlassSurface = DockStyle.isLightWallpaper(context);
+        } else {
+            mIsGlassSurface = false;
+        }
 
         DeviceProfile grid = activity.getDeviceProfile();
         previewSize = grid.getFolderProfile().getFolderIconSizePx();
@@ -310,8 +321,27 @@ public class PreviewBackground extends DelegatedCellDrawing {
             float left = getOffsetX() + offset;
             float top = getOffsetY() + offset;
             canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
+            if (mIsGlassSurface) {
+                float inset = mStrokeWidth * 0.5f;
+                mPaint.setStyle(Paint.Style.STROKE);
+                mPaint.setStrokeWidth(mStrokeWidth);
+                mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
+                canvas.drawRoundRect(
+                        left + inset, top + inset,
+                        left + size - inset, top + size - inset,
+                        radius, radius, mPaint);
+            }
         } else {
             getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
+            if (mIsGlassSurface) {
+                float inset = mStrokeWidth * 0.5f;
+                mPaint.setStyle(Paint.Style.STROKE);
+                mPaint.setStrokeWidth(mStrokeWidth);
+                mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
+                getShape().drawShape(canvas,
+                        getOffsetX() + inset, getOffsetY() + inset,
+                        getScaledRadius() - inset, mPaint);
+            }
         }
         drawShadow(canvas);
     }

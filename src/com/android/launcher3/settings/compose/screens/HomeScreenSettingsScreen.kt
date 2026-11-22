@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Feed
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Block
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.util.DockStyle
+import com.android.launcher3.util.FolderStyle
 import com.android.launcher3.touch.HomeGestureActions
 import com.android.launcher3.settings.compose.components.ChoiceItem
 import com.android.launcher3.settings.compose.components.ChoiceList
@@ -131,6 +133,13 @@ fun HomeScreenSettingsScreen(
     val blurSupported = remember { BlurUtils.supportsBlursOnWindows() }
     var hotseatBg by rememberBooleanPref("pref_show_hotseat_bg", false)
     var hotseatOpacity by rememberIntPref("pref_hotseat_opacity", 40)
+    var folderStyle by rememberStringPref("pref_folder_style", FolderStyle.DEFAULT)
+    val isStyledFolder = FolderStyle.isStyled(folderStyle)
+    var folderBlurIntensity by rememberIntPref(
+        "pref_folder_blur_intensity",
+        FolderStyle.DEFAULT_BLUR_INTENSITY
+    )
+    var folderOpacity by rememberIntPref("pref_folder_opacity", FolderStyle.DEFAULT_OPACITY)
 
     val dockStyleChoices = listOf(
         ChoiceItem(
@@ -149,6 +158,27 @@ fun HomeScreenSettingsScreen(
             value = DockStyle.BLUR,
             title = stringResource(R.string.zl_home_dock_style_blur),
             summary = stringResource(R.string.zl_home_dock_style_blur_summary),
+            icon = Icons.Rounded.BlurOn
+        )
+    )
+
+    val folderStyleChoices = listOf(
+        ChoiceItem(
+            value = FolderStyle.DEFAULT,
+            title = stringResource(R.string.zl_home_folder_style_default),
+            summary = stringResource(R.string.zl_home_folder_style_default_summary),
+            icon = Icons.Rounded.Folder
+        ),
+        ChoiceItem(
+            value = FolderStyle.GLASS,
+            title = stringResource(R.string.zl_home_folder_style_glass),
+            summary = stringResource(R.string.zl_home_folder_style_glass_summary),
+            icon = Icons.Rounded.Layers
+        ),
+        ChoiceItem(
+            value = FolderStyle.BLUR,
+            title = stringResource(R.string.zl_home_folder_style_blur),
+            summary = stringResource(R.string.zl_home_folder_style_blur_summary),
             icon = Icons.Rounded.BlurOn
         )
     )
@@ -508,6 +538,39 @@ fun HomeScreenSettingsScreen(
                     unit = "%",
                     onValueChange = { hotseatOpacity = it },
                     enabled = hotseatBg || isPillDock
+                )
+            }
+
+            SettingsCard(
+                title = stringResource(R.string.zl_home_folder),
+                icon = Icons.Rounded.Folder
+            ) {
+                ChoiceList(
+                    choices = folderStyleChoices,
+                    selected = folderStyle,
+                    onSelect = { folderStyle = it }
+                )
+                if (blurSupported) {
+                    SettingSlider(
+                        title = stringResource(R.string.zl_home_folder_blur_intensity),
+                        value = folderBlurIntensity,
+                        min = 0,
+                        max = FolderStyle.MAX_BLUR_INTENSITY,
+                        step = 5,
+                        unit = "%",
+                        onValueChange = { folderBlurIntensity = it },
+                        enabled = isStyledFolder
+                    )
+                }
+                SettingSlider(
+                    title = stringResource(R.string.background_opacity_title),
+                    value = folderOpacity,
+                    min = 0,
+                    max = 100,
+                    step = 5,
+                    unit = "%",
+                    onValueChange = { folderOpacity = it },
+                    enabled = isStyledFolder
                 )
             }
         }

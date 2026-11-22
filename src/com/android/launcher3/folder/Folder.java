@@ -113,6 +113,8 @@ import com.android.launcher3.touch.CustomActionsListener;
 import com.android.launcher3.touch.CustomEventsTouchHandler;
 import com.android.launcher3.touch.CustomTouchDelegate;
 import com.android.launcher3.util.BlurBackgroundHelper;
+import com.android.launcher3.util.DockStyle;
+import com.android.launcher3.util.FolderStyle;
 import com.android.launcher3.util.LauncherBindableItemsContainer;
 import com.android.launcher3.util.Thunk;
 import com.android.launcher3.views.ActivityContext;
@@ -272,6 +274,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private KeyboardInsetAnimationCallback mKeyboardInsetAnimationCallback;
 
     private final @NonNull GradientDrawable mBackground;
+    @Nullable
+    private final DockStyle.GlassRimDrawable mGlassRim;
+    private final Rect mTmpRimBounds = new Rect();
     private final BoxSelectionHelper mBoxSelectionHelper;
     private final BlurBackgroundHelper mBlurBackgroundHelper;
 
@@ -313,6 +318,20 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
         mBlurBackgroundHelper =
                 mActivityContext.getActivityComponent().getBlurBackgroundHelper();
+        if (FolderStyle.isStyled(context)) {
+            mBackground.mutate();
+            mBackground.setColor(FolderStyle.resolveOpenFillColor(
+                    context, mBlurBackgroundHelper.isFolderBlurEnabled()));
+            mGlassRim = FolderStyle.isGlass(context)
+                    ? FolderStyle.createOpenGlassRim(context, mBackground.getCornerRadius())
+                    : null;
+        } else {
+            mGlassRim = null;
+        }
+    }
+
+    public BlurBackgroundHelper getBlurBackgroundHelper() {
+        return mBlurBackgroundHelper;
     }
 
     @Override
@@ -1336,6 +1355,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         lp.y = top;
 
         mBackground.setBounds(0, 0, width, height);
+        if (mGlassRim != null) {
+            mGlassRim.setBounds(0, 0, width, height);
+            mGlassRim.setCornerRadius(mBackground.getCornerRadius());
+        }
     }
 
     protected int getContentAreaHeight() {
@@ -1916,6 +1939,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
             mBlurBackgroundHelper.drawFolderBlur(canvas, mClipPath, this);
             mBackground.draw(canvas);
+            if (mGlassRim != null) {
+                mClipPath.getBounds().roundOut(mTmpRimBounds);
+                mGlassRim.setBounds(mTmpRimBounds);
+                mGlassRim.setCornerRadius(mClipPath.getCornerRadius());
+                mGlassRim.draw(canvas);
+            }
 
             if (!mIsAnimatingClosed) {
                 // If animating open, clip the content to the clip path to keep in bounds.
@@ -1929,6 +1958,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         } else {
             mBlurBackgroundHelper.drawFolderBlur(canvas, null, this);
             mBackground.draw(canvas);
+            if (mGlassRim != null) {
+                mGlassRim.setBounds(mBackground.getBounds());
+                mGlassRim.setCornerRadius(mBackground.getCornerRadius());
+                mGlassRim.draw(canvas);
+            }
 
             super.dispatchDraw(canvas);
         }

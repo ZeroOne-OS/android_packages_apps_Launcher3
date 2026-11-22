@@ -116,6 +116,9 @@ public class SettingsHomescreen extends CollapsingToolbarBaseActivity
                 LauncherPrefs.DOCK_STYLE.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_BLUR_INTENSITY.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.HOTSEAT_OPACITY.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.FOLDER_STYLE.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.FOLDER_BLUR_INTENSITY.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.FOLDER_OPACITY.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_MUSIC_SEARCH.getSharedPrefKey().equals(key) ||

@@ -35,6 +35,7 @@ import com.android.launcher3.model.ModelDbController
 import com.android.launcher3.qsb.QsbLayout
 import com.android.launcher3.util.CustomAppNameStore
 import com.android.launcher3.util.DockStyle
+import com.android.launcher3.util.FolderStyle
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -252,6 +253,8 @@ object LayoutBackup {
             LauncherPrefs.SHORT_PARALLAX, LauncherPrefs.SHOW_DESKTOP_LABELS,
             LauncherPrefs.SHOW_DRAWER_LABELS, LauncherPrefs.SHOW_HOTSEAT_BG,
             LauncherPrefs.DOCK_STYLE, LauncherPrefs.DOCK_BLUR_INTENSITY,
+            LauncherPrefs.FOLDER_STYLE, LauncherPrefs.FOLDER_BLUR_INTENSITY,
+            LauncherPrefs.FOLDER_OPACITY,
             LauncherPrefs.SHOW_QUICKSPACE, LauncherPrefs.SHOW_QUICKSPACE_ALT,
             LauncherPrefs.SHOW_QUICKSPACE_CLOCK, LauncherPrefs.QUICKSPACE_CLOCK_COLOR,
             LauncherPrefs.SHOW_QUICKSPACE_PSONALITY, LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING,
@@ -284,6 +287,8 @@ object LayoutBackup {
             LauncherPrefs.HOTSEAT_QSB_SPACE to 10..100,
             LauncherPrefs.HOTSEAT_OPACITY to 0..100,
             LauncherPrefs.DOCK_BLUR_INTENSITY to 0..DockStyle.MAX_BLUR_INTENSITY,
+            LauncherPrefs.FOLDER_BLUR_INTENSITY to 0..FolderStyle.MAX_BLUR_INTENSITY,
+            LauncherPrefs.FOLDER_OPACITY to 0..100,
             LauncherPrefs.HOTSEAT_QSB_OPACITY to 0..100,
             LauncherPrefs.HOTSEAT_QSB_OUTER_OPACITY to 0..100,
         ).mapKeys { it.key.sharedPrefKey }
@@ -310,6 +315,8 @@ object LayoutBackup {
         specs[LauncherPrefs.NON_FIXED_LANDSCAPE_GRID_NAME.sharedPrefKey] = gridName
         specs[LauncherPrefs.DOCK_STYLE.sharedPrefKey] =
             PrefSpec("s") { DockStyle.isSupported(it as String) }
+        specs[LauncherPrefs.FOLDER_STYLE.sharedPrefKey] =
+            PrefSpec("s") { FolderStyle.isSupported(it as String) }
         specs[LauncherPrefs.DB_FILE.sharedPrefKey] =
             PrefSpec("s") { it == "" || it in LauncherFiles.GRID_DB_FILES }
         specs[LauncherPrefs.DRAWER_CUSTOM_TABS.sharedPrefKey] = PrefSpec("s") {

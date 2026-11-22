@@ -125,6 +125,17 @@
     <string name="zl_home_dock_style_blur_summary">Dok kapsul mengambang dan pil penelusuran ringkas dengan blur buram lembut</string>
     <string name="zl_home_dock_blur_intensity">Intensitas blur dok</string>
     <string name="zl_home_dock_blur_intensity_summary">Atur tingkat blur untuk gaya Glass dan Blur (iOS 18) pada dok &amp; pil penelusuran</string>
+    <string name="zl_home_folder">Folder</string>
+    <string name="zl_home_folder_style">Gaya folder</string>
+    <string name="zl_home_folder_style_summary">Pilih antara folder standar, Glass, atau blur buram iOS 18</string>
+    <string name="zl_home_folder_style_default">Default</string>
+    <string name="zl_home_folder_style_default_summary">Latar folder tema bawaan standar</string>
+    <string name="zl_home_folder_style_glass">Glass</string>
+    <string name="zl_home_folder_style_glass_summary">Folder kaca transparan adaptif Monet dengan live blur bening &amp; bingkai tipis</string>
+    <string name="zl_home_folder_style_blur">Blur (iOS 18)</string>
+    <string name="zl_home_folder_style_blur_summary">Folder buram transparan adaptif Monet dengan live blur lembut</string>
+    <string name="zl_home_folder_blur_intensity">Intensitas blur folder</string>
+    <string name="zl_home_folder_blur_intensity_summary">Atur tingkat blur untuk gaya Glass dan Blur (iOS 18) pada folder terbuka</string>
 
     <!-- Icons and theming settings -->
     <string name="zl_icons_live_preview">Pratinjau langsung</string>

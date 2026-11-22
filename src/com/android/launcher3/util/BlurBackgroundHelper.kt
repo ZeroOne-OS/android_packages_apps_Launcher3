@@ -40,6 +40,8 @@ constructor() {
 
     open fun isBlurEnabled() = false
 
+    open fun isFolderBlurEnabled() = isBlurEnabled()
+
     open fun isPopupBlurEnabled() = isBlurEnabled()
 
     open fun applyPopupBlurBackground(view: View) {}

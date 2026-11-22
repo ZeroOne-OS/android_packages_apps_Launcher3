@@ -226,8 +226,9 @@ object DockStyle {
         return ColorUtils.setAlphaComponent(baseColor, alpha)
     }
 
+    @JvmStatic
     @ColorInt
-    private fun resolveAdaptiveTint(
+    fun resolveAdaptiveTint(
         context: Context,
         @ColorInt neutralBase: Int,
         accentRatio: Float,

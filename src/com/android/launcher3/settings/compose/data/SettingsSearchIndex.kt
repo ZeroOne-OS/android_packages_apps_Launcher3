@@ -161,6 +161,13 @@ object SettingsSearchIndex {
             "dock blur intensity glass ios 18 frosted radius pill")
         add(home, dock, s(R.string.hotseat_bg_title), s(R.string.hotseat_bg_summary), "hotseat")
         add(home, dock, s(R.string.background_opacity_title), null, "hotseat transparency")
+        val folder = s(R.string.zl_home_folder)
+        add(home, folder, s(R.string.zl_home_folder_style), s(R.string.zl_home_folder_style_summary),
+            "folder style glass liquid blur ios 18 frosted")
+        add(home, folder, s(R.string.zl_home_folder_blur_intensity),
+            s(R.string.zl_home_folder_blur_intensity_summary),
+            "folder blur intensity glass ios 18 frosted radius")
+        add(home, folder, s(R.string.background_opacity_title), null, "folder transparency opacity")
 
         val icons = SettingsSubscreen.ICONS
         val shape = s(R.string.zl_icons_shape)

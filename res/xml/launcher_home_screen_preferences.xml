@@ -334,4 +334,38 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory
+        android:title="@string/zl_home_folder"
+        launcher:iconSpaceReserved="false">
+
+        <ListPreference
+            android:key="pref_folder_style"
+            android:title="@string/zl_home_folder_style"
+            android:summary="%s"
+            android:entries="@array/zl_home_folder_style_entries"
+            android:entryValues="@array/zl_home_folder_style_values"
+            android:defaultValue="default"
+            launcher:iconSpaceReserved="false" />
+
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_folder_blur_intensity"
+            android:title="@string/zl_home_folder_blur_intensity"
+            android:summary="@string/zl_home_folder_blur_intensity_summary"
+            android:persistent="true"
+            android:max="150"
+            settings:min="0"
+            settings:units="%"
+            android:defaultValue="100" />
+
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_folder_opacity"
+            android:title="@string/background_opacity_title"
+            android:persistent="true"
+            android:max="100"
+            settings:min="0"
+            settings:units="%"
+            android:defaultValue="40" />
+
+    </PreferenceCategory>
+
 </androidx.preference.PreferenceScreen>
