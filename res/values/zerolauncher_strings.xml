@@ -124,6 +124,8 @@
     <string name="zl_home_dock_style_glass_summary">Floating capsule dock and compact search pill with clear glass blur and rim</string>
     <string name="zl_home_dock_style_blur">Blur (iOS 18)</string>
     <string name="zl_home_dock_style_blur_summary">Floating capsule dock and compact search pill with soft frosted blur</string>
+    <string name="zl_home_dock_blur_intensity">Dock blur intensity</string>
+    <string name="zl_home_dock_blur_intensity_summary">Adjust blur strength for Glass and iOS 18 dock &amp; search pill</string>
 
     <string-array name="zl_home_dock_style_entries" translatable="false">
         <item>@string/zl_home_dock_style_default</item>

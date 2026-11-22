@@ -134,6 +134,7 @@ class ZeroSettingsActivity : ComponentActivity() {
             // SettingsHomescreen
             LauncherPrefs.SHOW_HOTSEAT_BG,
             LauncherPrefs.DOCK_STYLE,
+            LauncherPrefs.DOCK_BLUR_INTENSITY,
             LauncherPrefs.HOTSEAT_OPACITY,
             LauncherPrefs.DOCK_SEARCH,
             LauncherPrefs.DOCK_THEME,

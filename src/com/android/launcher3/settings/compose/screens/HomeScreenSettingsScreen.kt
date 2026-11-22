@@ -56,6 +56,7 @@ import com.android.launcher3.settings.compose.components.SettingsCard
 import com.android.launcher3.settings.compose.data.rememberBooleanPref
 import com.android.launcher3.settings.compose.data.rememberIntPref
 import com.android.launcher3.settings.compose.data.rememberStringPref
+import com.android.systemui.shared.system.BlurUtils
 
 private const val OMNIJAWS_PACKAGE = "org.omnirom.omnijaws"
 
@@ -123,6 +124,11 @@ fun HomeScreenSettingsScreen(
     var dockTheme by rememberBooleanPref("pref_dock_theme", false)
     var dockStyle by rememberStringPref("pref_dock_style", DockStyle.DEFAULT)
     val isPillDock = DockStyle.isPill(dockStyle)
+    var dockBlurIntensity by rememberIntPref(
+        "pref_dock_blur_intensity",
+        DockStyle.DEFAULT_BLUR_INTENSITY
+    )
+    val blurSupported = remember { BlurUtils.supportsBlursOnWindows() }
     var hotseatBg by rememberBooleanPref("pref_show_hotseat_bg", false)
     var hotseatOpacity by rememberIntPref("pref_hotseat_opacity", 40)
 
@@ -474,6 +480,18 @@ fun HomeScreenSettingsScreen(
                     selected = dockStyle,
                     onSelect = { dockStyle = it }
                 )
+                if (blurSupported) {
+                    SettingSlider(
+                        title = stringResource(R.string.zl_home_dock_blur_intensity),
+                        value = dockBlurIntensity,
+                        min = 0,
+                        max = DockStyle.MAX_BLUR_INTENSITY,
+                        step = 5,
+                        unit = "%",
+                        onValueChange = { dockBlurIntensity = it },
+                        enabled = isPillDock
+                    )
+                }
                 SettingSwitch(
                     title = stringResource(R.string.hotseat_bg_title),
                     subtitle = stringResource(R.string.hotseat_bg_summary),
@@ -489,7 +507,7 @@ fun HomeScreenSettingsScreen(
                     step = 5,
                     unit = "%",
                     onValueChange = { hotseatOpacity = it },
-                    enabled = hotseatBg && !isPillDock
+                    enabled = hotseatBg || isPillDock
                 )
             }
         }

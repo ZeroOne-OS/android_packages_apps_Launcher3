@@ -272,16 +272,17 @@ constructor(
     }
 
     override fun applyDockPillBackground(view: View, style: String, cornerRadiusPx: Float) {
-        val blurEnabled = isBlurEnabled()
+        val targetRadius = scaledDockBlurRadius(style)
+        val blurEnabled = isDockBlurEnabled(style)
         val viewRoot = if (blurEnabled) {
             view.viewRootImpl ?: activityContext.dragLayer.viewRootImpl
         } else {
             null
         }
         val blurDrawable = viewRoot?.createBackgroundBlurDrawable()?.apply {
-            setBlurRadius(scaledDockBlurRadius(style))
+            setBlurRadius(targetRadius)
             setCornerRadius(cornerRadiusPx)
-            setVisible(view.isShown && view.alpha > 0.02f, false)
+            setVisible(view.isShown && view.alpha > 0.02f && targetRadius > 0, false)
         }
         val surface = DockStyle.createSurfaceDrawable(
             context = view.context,
@@ -304,10 +305,11 @@ constructor(
         effectiveAlpha: Float,
         visible: Boolean,
     ) {
+        val dockBlurEnabled = isDockBlurEnabled(style)
         val bg = view.background
         if (bg == null) {
             applyDockPillBackground(view, style, cornerRadiusPx)
-        } else if (isBlurEnabled() && !hasBlurLayer(bg)) {
+        } else if (dockBlurEnabled && !hasBlurLayer(bg)) {
             // View may have received fallback surface before ViewRootImpl was ready; upgrade now.
             if ((view.viewRootImpl ?: activityContext.dragLayer.viewRootImpl) != null) {
                 applyDockPillBackground(view, style, cornerRadiusPx)
@@ -317,7 +319,7 @@ constructor(
         DockStyle.updateSurfaceCornerRadius(currentBg, cornerRadiusPx)
         val blurDrawable = extractBlurLayer(currentBg) ?: return
         val clampedAlpha = effectiveAlpha.coerceIn(0f, 1f)
-        val shouldShow = visible && isBlurEnabled() && clampedAlpha > 0.02f
+        val shouldShow = visible && dockBlurEnabled && clampedAlpha > 0.02f
         val radius = if (shouldShow) {
             (scaledDockBlurRadius(style) * clampedAlpha).toInt()
         } else {
@@ -328,8 +330,11 @@ constructor(
         blurDrawable.setVisible(shouldShow && radius > 0, false)
     }
 
+    private fun isDockBlurEnabled(style: String): Boolean =
+        blurState.value && scaledDockBlurRadius(style) > 0
+
     private fun scaledDockBlurRadius(style: String): Int =
-        (DockStyle.baseBlurRadiusPx(context, style) * blurScale).toInt().coerceAtLeast(0)
+        DockStyle.blurRadiusPx(context, style)
 
     private fun hasBlurLayer(drawable: Drawable): Boolean = extractBlurLayer(drawable) != null
 

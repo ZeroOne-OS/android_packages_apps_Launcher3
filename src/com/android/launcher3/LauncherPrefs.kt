@@ -367,6 +367,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SHOW_DRAWER_LABELS = backedUpItem("pref_drawer_show_labels", true)
         @JvmField val SHOW_HOTSEAT_BG = backedUpItem("pref_show_hotseat_bg", false)
         @JvmField val DOCK_STYLE = backedUpItem("pref_dock_style", "default")
+        @JvmField val DOCK_BLUR_INTENSITY = backedUpItem("pref_dock_blur_intensity", 100)
         @JvmField val SHOW_QUICKSPACE = backedUpItem("pref_quickspace", true)
         @JvmField val SHOW_QUICKSPACE_ALT = backedUpItem("pref_quickspace_alt", false)
         @JvmField val SHOW_QUICKSPACE_CLOCK = backedUpItem("pref_quickspace_clock", true)

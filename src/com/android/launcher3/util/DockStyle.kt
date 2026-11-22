@@ -38,6 +38,8 @@ object DockStyle {
     const val DEFAULT = "default"
     const val GLASS = "glass"
     const val BLUR = "blur"
+    const val DEFAULT_BLUR_INTENSITY = 100
+    const val MAX_BLUR_INTENSITY = 150
 
     @JvmField
     val ALL: Set<String> = setOf(DEFAULT, GLASS, BLUR)
@@ -93,6 +95,24 @@ object DockStyle {
         return context.resources.getDimensionPixelSize(dimen)
     }
 
+    /** User-configured dock blur intensity percentage (0..[MAX_BLUR_INTENSITY], default 100). */
+    @JvmStatic
+    fun blurIntensity(context: Context): Int = try {
+        LauncherPrefs.DOCK_BLUR_INTENSITY.get(context).coerceIn(0, MAX_BLUR_INTENSITY)
+    } catch (_: RuntimeException) {
+        DEFAULT_BLUR_INTENSITY
+    }
+
+    /** Effective dock & compact search pill blur radius in pixels for [style]. */
+    @JvmStatic
+    fun blurRadiusPx(context: Context, style: String): Int {
+        val intensity = blurIntensity(context)
+        if (intensity <= 0) return 0
+        return (baseBlurRadiusPx(context, style) * (intensity / DEFAULT_BLUR_INTENSITY.toFloat()))
+            .roundToInt()
+            .coerceAtLeast(1)
+    }
+
     /**
      * Builds the translucent surface layer (fill + specular rim for [GLASS], frosted fill only
      * for [BLUR]) drawn above the cross-window blur drawable (or standalone when blur is off).
@@ -143,25 +163,28 @@ object DockStyle {
         lightWallpaper: Boolean,
         blurEnabled: Boolean,
     ): Int {
+        val userOpacity = try {
+            LauncherPrefs.HOTSEAT_OPACITY.get(context).coerceIn(0, 100)
+        } catch (_: RuntimeException) {
+            40
+        }
         val baseColor: Int
         val baseAlphaPct: Int
         if (isBlur(style)) {
-            // iOS 18 frosted blur: milkier, softer translucent tint.
-            if (lightWallpaper) {
-                baseColor = 0xFFF4F5F8.toInt()
-                baseAlphaPct = if (blurEnabled) 50 else 78
+            // iOS 18 frosted blur: milkier, softer translucent tint driven by dock opacity.
+            baseColor = if (lightWallpaper) 0xFFF4F5F8.toInt() else 0xFF24262C.toInt()
+            baseAlphaPct = if (blurEnabled) {
+                userOpacity
             } else {
-                baseColor = 0xFF24262C.toInt()
-                baseAlphaPct = if (blurEnabled) 46 else 74
+                (userOpacity * 1.4f).roundToInt().coerceIn(0, 100)
             }
         } else {
             // Liquid Glass: clearer, crisper low-opacity glass tint so wallpaper glows through.
-            if (lightWallpaper) {
-                baseColor = Color.WHITE
-                baseAlphaPct = if (blurEnabled) 26 else 60
+            baseColor = if (lightWallpaper) Color.WHITE else 0xFF121418.toInt()
+            baseAlphaPct = if (blurEnabled) {
+                (userOpacity * 0.7f).roundToInt().coerceIn(0, 100)
             } else {
-                baseColor = 0xFF121418.toInt()
-                baseAlphaPct = if (blurEnabled) 28 else 58
+                userOpacity
             }
         }
         val scaledPct = Translucency.opacity(context, baseAlphaPct)

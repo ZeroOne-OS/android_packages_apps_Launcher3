@@ -251,7 +251,7 @@ object LayoutBackup {
             LauncherPrefs.RECENTS_SCROLL_VIBRATE, LauncherPrefs.ROW_HEIGHT,
             LauncherPrefs.SHORT_PARALLAX, LauncherPrefs.SHOW_DESKTOP_LABELS,
             LauncherPrefs.SHOW_DRAWER_LABELS, LauncherPrefs.SHOW_HOTSEAT_BG,
-            LauncherPrefs.DOCK_STYLE,
+            LauncherPrefs.DOCK_STYLE, LauncherPrefs.DOCK_BLUR_INTENSITY,
             LauncherPrefs.SHOW_QUICKSPACE, LauncherPrefs.SHOW_QUICKSPACE_ALT,
             LauncherPrefs.SHOW_QUICKSPACE_CLOCK, LauncherPrefs.QUICKSPACE_CLOCK_COLOR,
             LauncherPrefs.SHOW_QUICKSPACE_PSONALITY, LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING,
@@ -283,6 +283,7 @@ object LayoutBackup {
             LauncherPrefs.QSB_OUTER_OPACITY to 0..100,
             LauncherPrefs.HOTSEAT_QSB_SPACE to 10..100,
             LauncherPrefs.HOTSEAT_OPACITY to 0..100,
+            LauncherPrefs.DOCK_BLUR_INTENSITY to 0..DockStyle.MAX_BLUR_INTENSITY,
             LauncherPrefs.HOTSEAT_QSB_OPACITY to 0..100,
             LauncherPrefs.HOTSEAT_QSB_OUTER_OPACITY to 0..100,
         ).mapKeys { it.key.sharedPrefKey }

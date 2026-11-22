@@ -156,6 +156,9 @@ object SettingsSearchIndex {
         val dock = s(R.string.zl_home_dock)
         add(home, dock, s(R.string.zl_home_dock_style), s(R.string.zl_home_dock_style_summary),
             "dock style glass liquid blur ios 18 floating pill search")
+        add(home, dock, s(R.string.zl_home_dock_blur_intensity),
+            s(R.string.zl_home_dock_blur_intensity_summary),
+            "dock blur intensity glass ios 18 frosted radius pill")
         add(home, dock, s(R.string.hotseat_bg_title), s(R.string.hotseat_bg_summary), "hotseat")
         add(home, dock, s(R.string.background_opacity_title), null, "hotseat transparency")
 

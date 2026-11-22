@@ -114,6 +114,17 @@
     <string name="zl_home_music_search">Tombol pengenalan musik</string>
     <string name="zl_home_music_search_summary">Penelusuran lagu cepat di bilah dok</string>
     <string name="zl_home_dock">Dok</string>
+    <string name="zl_dock_search_pill_label">Cari</string>
+    <string name="zl_home_dock_style">Gaya dok &amp; penelusuran</string>
+    <string name="zl_home_dock_style_summary">Pilih antara dok standar, Glass, atau blur buram iOS 18</string>
+    <string name="zl_home_dock_style_default">Default</string>
+    <string name="zl_home_dock_style_default_summary">Bilah penelusuran lebar penuh gaya Pixel di bawah dok</string>
+    <string name="zl_home_dock_style_glass">Glass</string>
+    <string name="zl_home_dock_style_glass_summary">Dok kapsul mengambang dan pil penelusuran ringkas dengan efek kaca &amp; bingkai tipis</string>
+    <string name="zl_home_dock_style_blur">Blur (iOS 18)</string>
+    <string name="zl_home_dock_style_blur_summary">Dok kapsul mengambang dan pil penelusuran ringkas dengan blur buram lembut</string>
+    <string name="zl_home_dock_blur_intensity">Intensitas blur dok</string>
+    <string name="zl_home_dock_blur_intensity_summary">Atur tingkat blur untuk gaya Glass dan Blur (iOS 18) pada dok &amp; pil penelusuran</string>
 
     <!-- Icons and theming settings -->
     <string name="zl_icons_live_preview">Pratinjau langsung</string>
