@@ -157,6 +157,22 @@
     <string name="zl_page_effect_windmill">Kincir</string>
     <string name="zl_page_effect_windmill_summary">Lengkungan putar dari bawah</string>
 
+    <!-- App opening animation styles -->
+    <string name="zl_home_app_open_style">Animasi buka aplikasi</string>
+    <string name="zl_home_app_open_style_summary">Pilih gaya animasi saat membuka aplikasi dari ikon</string>
+    <string name="zl_app_open_default">Bawaan</string>
+    <string name="zl_app_open_default_summary">Kurva standar AOSP / Pixel</string>
+    <string name="zl_app_open_coloros">ColorOS</string>
+    <string name="zl_app_open_coloros_summary">Lengkung elastis halus &amp; zoom dalam</string>
+    <string name="zl_app_open_ios">iOS</string>
+    <string name="zl_app_open_ios_summary">Pegas organik mulus alami</string>
+    <string name="zl_app_open_hyperos">HyperOS</string>
+    <string name="zl_app_open_hyperos_summary">Cepat, responsif &amp; bertenaga</string>
+    <string name="zl_app_open_oneui">One UI</string>
+    <string name="zl_app_open_oneui_summary">Kurva-S lembut saat mendarat</string>
+    <string name="zl_app_open_turbo">Turbo</string>
+    <string name="zl_app_open_turbo_summary">Super cepat &amp; minimalis</string>
+
     <!-- Icons and theming settings -->
     <string name="zl_icons_live_preview">Pratinjau langsung</string>
     <string name="zl_icons_preview_phone">Telepon</string>

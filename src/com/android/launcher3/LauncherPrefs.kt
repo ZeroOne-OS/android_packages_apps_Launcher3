@@ -328,6 +328,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val MOTION_STYLE = backedUpItem("pref_motion_style", "standard")
         @JvmField val MOTION_RESPONSE = backedUpItem("pref_motion_response", 100)
         @JvmField val PAGE_TRANSITION_EFFECT = backedUpItem("pref_page_transition_effect", "default")
+        @JvmField val APP_OPEN_STYLE = backedUpItem("pref_app_open_style", "default")
         // One scale for every translucent surface, applied on top of each surface's own opacity.
         @JvmField val SURFACE_TRANSLUCENCY = backedUpItem("pref_surface_translucency", 100)
         @JvmField val BOUNCY_ANIMATIONS = backedUpItem("pref_bouncy_animations", false)

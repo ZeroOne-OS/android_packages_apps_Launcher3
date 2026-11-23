@@ -171,6 +171,9 @@ object SettingsSearchIndex {
         val transition = s(R.string.zl_home_page_transition)
         add(home, transition, transition, s(R.string.zl_home_page_transition_summary),
             "swipe right left animation page transition effect cube depth stack zoom accordion windmill")
+        val appOpen = s(R.string.zl_home_app_open_style)
+        add(home, appOpen, appOpen, s(R.string.zl_home_app_open_style_summary),
+            "app launch open opening animation style coloros oxygenos ios hyperos oneui turbo spring")
 
         val icons = SettingsSubscreen.ICONS
         val shape = s(R.string.zl_icons_shape)

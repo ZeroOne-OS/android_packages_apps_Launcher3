@@ -144,6 +144,7 @@ import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.touch.PagedOrientationHandler;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.ActivityOptionsWrapper;
+import com.android.launcher3.util.AppOpenStyle;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.StableViewInfo;
 import com.android.launcher3.util.TaskbarAsyncAnimator;
@@ -713,8 +714,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 ? new float[]{1, 0}
                 : new float[]{0, 1};
 
+        AppOpenStyle.Spec openSpec = isAppOpening ? AppOpenStyle.spec(mLauncher) : null;
+        float workspaceTargetScale = (openSpec != null && openSpec.getWorkspaceScale() > 0f)
+                ? openSpec.getWorkspaceScale()
+                : mDeviceProfile.getWorkspaceProfile().getWorkspaceContentScale();
+
         float[] scales = isAppOpening
-                ? new float[]{1, mDeviceProfile.getWorkspaceProfile().getWorkspaceContentScale()}
+                ? new float[]{1, workspaceTargetScale}
                 : new float[]{mDeviceProfile.getWorkspaceProfile().getWorkspaceContentScale(), 1};
 
         // Pause expensive view updates as they can lead to layer thrashing and skipped frames.
@@ -801,15 +807,29 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 // Make sure to cache the current animation, so it can be properly interrupted.
                 Animations.Companion.setOngoingAnimation(view, launcherAnimator);
 
+                int wsDuration = (openSpec != null)
+                        ? openSpec.getWorkspaceDurationMs() : CONTENT_SCALE_DURATION;
+                Interpolator wsInterpolator = (openSpec != null
+                        && openSpec.getWorkspaceInterpolator() != null)
+                        ? openSpec.getWorkspaceInterpolator() : DECELERATE_1_5;
                 ObjectAnimator scaleAnim = ObjectAnimator.ofFloat(view, SCALE_PROPERTY, scale)
-                        .setDuration(CONTENT_SCALE_DURATION);
-                scaleAnim.setInterpolator(DECELERATE_1_5);
+                        .setDuration(wsDuration);
+                scaleAnim.setInterpolator(wsInterpolator);
                 launcherAnimator.play(scaleAnim);
+
+                if (openSpec != null && openSpec.getWorkspaceAlpha() < 0.999f) {
+                    ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(
+                            view, View.ALPHA, view.getAlpha(), openSpec.getWorkspaceAlpha())
+                            .setDuration(wsDuration);
+                    alphaAnim.setInterpolator(wsInterpolator);
+                    launcherAnimator.play(alphaAnim);
+                }
             });
 
             endListener = () -> {
                 viewsToAnimate.forEach(view -> {
                     SCALE_PROPERTY.set(view, 1f);
+                    view.setAlpha(1f);
                     view.setLayerType(View.LAYER_TYPE_NONE, null);
 
                     // Reset the cached animation.
@@ -932,9 +952,21 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final SurfaceControl scrimLayer = addScrimLayer(surfaceApplier, openingSurfaces);
         final float scrimAlpha = getScrimAlpha();
 
+        final AppOpenStyle.Spec openSpec = AppOpenStyle.spec(mLauncher);
+        final long launchDuration = openSpec.getDurationMs();
+        final Interpolator mainInterp = openSpec.getMainInterpolator() != null
+                ? openSpec.getMainInterpolator() : mOpeningInterpolator;
+        final Interpolator xInterp = openSpec.getXInterpolator() != null
+                ? openSpec.getXInterpolator() : mOpeningXInterpolator;
+        final long alphaDelay = openSpec.getIconAlphaStartDelayMs();
+        final long alphaDuration = openSpec.getIconAlphaDurationMs();
+        final long navFadeOutDur = Math.min(ANIMATION_NAV_FADE_OUT_DURATION, launchDuration / 2);
+        final long navFadeInDur = Math.min(ANIMATION_NAV_FADE_IN_DURATION, launchDuration);
+        final long navFadeInDelay = Math.max(0L, launchDuration - navFadeInDur);
+
         AnimatorSet animatorSet = new AnimatorSet();
         ValueAnimator appAnimator = ValueAnimator.ofFloat(0, 1);
-        appAnimator.setDuration(APP_LAUNCH_DURATION);
+        appAnimator.setDuration(launchDuration);
         appAnimator.setInterpolator(LINEAR);
         appAnimator.addListener(floatingView);
         appAnimator.addListener(new AnimatorListenerAdapter() {
@@ -974,15 +1006,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 : 0f;
         final float finalShadowRadius = appTargetsAreTranslucent ? 0 : mMaxShadowRadius;
 
-        MultiValueUpdateListener listener = new MultiValueUpdateListener(mOpeningInterpolator) {
-            FloatProp mDx = new FloatProp(0, prop.dX, mOpeningXInterpolator);
+        MultiValueUpdateListener listener = new MultiValueUpdateListener(mainInterp) {
+            FloatProp mDx = new FloatProp(0, prop.dX, xInterp);
             FloatProp mDy = new FloatProp(0, prop.dY);
 
             FloatProp mIconScaleToFitScreen = new FloatProp(prop.initialAppIconScale,
                     prop.finalAppIconScale);
             FloatProp mIconAlpha = new FloatProp(prop.iconAlphaStart, 0f,
-                    clampToDuration(LINEAR, APP_LAUNCH_ALPHA_START_DELAY, APP_LAUNCH_ALPHA_DURATION,
-                            APP_LAUNCH_DURATION));
+                    clampToDuration(LINEAR, alphaDelay, alphaDuration, launchDuration));
 
             FloatProp mWindowRadius =
                     new FloatProp(initialWindowRadius, getWindowCornerRadius(mLauncher));
@@ -994,11 +1025,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             FloatProp mCropRectHeight = new FloatProp(prop.cropHeightStart, prop.cropHeightEnd);
 
             FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
-                    NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
-                    APP_LAUNCH_DURATION));
+                    NAV_FADE_OUT_INTERPOLATOR, 0, navFadeOutDur, launchDuration));
             FloatProp mNavFadeIn = new FloatProp(0f, 1f, clampToDuration(
-                    NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
-                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
+                    NAV_FADE_IN_INTERPOLATOR, navFadeInDelay, navFadeInDur, launchDuration));
 
             FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius, DECELERATE_1_5);
             FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha, DECELERATE_1_5);
@@ -1220,9 +1249,19 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         final SurfaceControl scrimLayer = addScrimLayer(surfaceApplier, openingSurfaces);
         final float scrimAlpha = getScrimAlpha();
 
+        final AppOpenStyle.Spec openSpec = AppOpenStyle.spec(mLauncher);
+        final long launchDuration = openSpec.getDurationMs();
+        final Interpolator mainInterp = openSpec.getMainInterpolator() != null
+                ? openSpec.getMainInterpolator() : mOpeningInterpolator;
+        final Interpolator xInterp = openSpec.getXInterpolator() != null
+                ? openSpec.getXInterpolator() : mOpeningXInterpolator;
+        final long navFadeOutDur = Math.min(ANIMATION_NAV_FADE_OUT_DURATION, launchDuration / 2);
+        final long navFadeInDur = Math.min(ANIMATION_NAV_FADE_IN_DURATION, launchDuration);
+        final long navFadeInDelay = Math.max(0L, launchDuration - navFadeInDur);
+
         AnimatorSet animatorSet = new AnimatorSet();
         ValueAnimator appAnimator = ValueAnimator.ofFloat(0, 1);
-        appAnimator.setDuration(APP_LAUNCH_DURATION);
+        appAnimator.setDuration(launchDuration);
         appAnimator.setInterpolator(LINEAR);
         appAnimator.addListener(floatingView);
         appAnimator.addListener(new AnimatorListenerAdapter() {
@@ -1236,24 +1275,24 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         });
         floatingView.setFastFinishRunnable(animatorSet::end);
 
-        appAnimator.addUpdateListener(new MultiValueUpdateListener(mOpeningInterpolator) {
+        appAnimator.addUpdateListener(new MultiValueUpdateListener(mainInterp) {
             float mAppWindowScale = 1;
             final FloatProp mWidgetForegroundAlpha = new FloatProp(1, 0, clampToDuration(
-                    LINEAR, 0, WIDGET_CROSSFADE_DURATION_MILLIS / 2, APP_LAUNCH_DURATION));
+                    LINEAR, 0, WIDGET_CROSSFADE_DURATION_MILLIS / 2, launchDuration));
 
             final FloatProp mWidgetFallbackBackgroundAlpha = new FloatProp(0, 1,
-                    clampToDuration(LINEAR, 0, 75, APP_LAUNCH_DURATION));
+                    clampToDuration(LINEAR, 0, 75, launchDuration));
             final FloatProp mPreviewAlpha = new FloatProp(0, 1, clampToDuration(
                     LINEAR,
                     WIDGET_CROSSFADE_DURATION_MILLIS / 2 /* delay */,
                     WIDGET_CROSSFADE_DURATION_MILLIS / 2 /* duration */,
-                    APP_LAUNCH_DURATION));
+                    launchDuration));
             final FloatProp mWindowRadius = new FloatProp(initialWindowRadius, finalWindowRadius);
             final FloatProp mCornerRadiusProgress = new FloatProp(0, 1);
 
             // Window & widget background positioning bounds
             final FloatProp mDx = new FloatProp(widgetBackgroundBounds.centerX(),
-                    windowTargetBounds.centerX(), mOpeningXInterpolator);
+                    windowTargetBounds.centerX(), xInterp);
             final FloatProp mDy = new FloatProp(widgetBackgroundBounds.centerY(),
                     windowTargetBounds.centerY());
             final FloatProp mWidth = new FloatProp(widgetBackgroundBounds.width(),
@@ -1262,11 +1301,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     windowTargetBounds.height());
 
             final FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
-                    NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
-                    APP_LAUNCH_DURATION));
+                    NAV_FADE_OUT_INTERPOLATOR, 0, navFadeOutDur, launchDuration));
             final FloatProp mNavFadeIn = new FloatProp(0f, 1f, clampToDuration(
-                    NAV_FADE_IN_INTERPOLATOR, ANIMATION_DELAY_NAV_FADE_IN,
-                    ANIMATION_NAV_FADE_IN_DURATION, APP_LAUNCH_DURATION));
+                    NAV_FADE_IN_INTERPOLATOR, navFadeInDelay, navFadeInDur, launchDuration));
 
             @Override
             public void onUpdate(float percent, boolean initOnly) {
@@ -1403,7 +1440,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         ObjectAnimator backgroundRadiusAnim = ObjectAnimator.ofFloat(
                         mLauncher.getDepthController().stateDepth, MULTI_PROPERTY_VALUE,
                         BACKGROUND_APP.getDepth(mLauncher))
-                .setDuration(APP_LAUNCH_DURATION);
+                .setDuration(AppOpenStyle.spec(mLauncher).getDurationMs());
 
         if (allowBlurringLauncher) {
             // Create a temporary effect layer, that lives on top of launcher, so we can apply

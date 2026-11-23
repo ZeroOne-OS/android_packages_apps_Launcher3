@@ -170,6 +170,22 @@
     <string name="zl_page_effect_windmill">Windmill</string>
     <string name="zl_page_effect_windmill_summary">Playful bottom-pivot arc</string>
 
+    <!-- App opening animation styles -->
+    <string name="zl_home_app_open_style">App opening animation</string>
+    <string name="zl_home_app_open_style_summary">Choose how apps launch and expand from icons</string>
+    <string name="zl_app_open_default">Default</string>
+    <string name="zl_app_open_default_summary">Stock AOSP / Pixel curve</string>
+    <string name="zl_app_open_coloros">ColorOS</string>
+    <string name="zl_app_open_coloros_summary">Fluid elastic arc &amp; deep zoom</string>
+    <string name="zl_app_open_ios">iOS</string>
+    <string name="zl_app_open_ios_summary">Organic critically-damped glide</string>
+    <string name="zl_app_open_hyperos">HyperOS</string>
+    <string name="zl_app_open_hyperos_summary">Snappy punchy spring pop</string>
+    <string name="zl_app_open_oneui">One UI</string>
+    <string name="zl_app_open_oneui_summary">Sweeping S-curve soft settle</string>
+    <string name="zl_app_open_turbo">Turbo</string>
+    <string name="zl_app_open_turbo_summary">Ultra-fast minimal expansion</string>
+
     <string-array name="zl_home_folder_style_entries" translatable="false">
         <item>@string/zl_home_folder_style_default</item>
         <item>@string/zl_home_folder_style_glass</item>

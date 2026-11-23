@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Dashboard
@@ -29,7 +31,11 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.PhoneIphone
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.RotateRight
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Search
@@ -52,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.util.AppOpenStyle
 import com.android.launcher3.util.DockStyle
 import com.android.launcher3.util.FolderStyle
 import com.android.launcher3.util.PageTransitionEffect
@@ -153,6 +160,49 @@ fun HomeScreenSettingsScreen(
     var pageTransitionEffect by rememberStringPref(
         "pref_page_transition_effect",
         PageTransitionEffect.DEFAULT
+    )
+    var appOpenStyle by rememberStringPref(
+        "pref_app_open_style",
+        AppOpenStyle.DEFAULT
+    )
+
+    val appOpenStyleChoices = listOf(
+        ChoiceItem(
+            value = AppOpenStyle.DEFAULT,
+            title = stringResource(R.string.zl_app_open_default),
+            summary = stringResource(R.string.zl_app_open_default_summary),
+            icon = Icons.Rounded.OpenInFull
+        ),
+        ChoiceItem(
+            value = AppOpenStyle.COLOROS,
+            title = stringResource(R.string.zl_app_open_coloros),
+            summary = stringResource(R.string.zl_app_open_coloros_summary),
+            icon = Icons.Rounded.AutoAwesome
+        ),
+        ChoiceItem(
+            value = AppOpenStyle.IOS,
+            title = stringResource(R.string.zl_app_open_ios),
+            summary = stringResource(R.string.zl_app_open_ios_summary),
+            icon = Icons.Rounded.PhoneIphone
+        ),
+        ChoiceItem(
+            value = AppOpenStyle.HYPEROS,
+            title = stringResource(R.string.zl_app_open_hyperos),
+            summary = stringResource(R.string.zl_app_open_hyperos_summary),
+            icon = Icons.Rounded.RocketLaunch
+        ),
+        ChoiceItem(
+            value = AppOpenStyle.ONEUI,
+            title = stringResource(R.string.zl_app_open_oneui),
+            summary = stringResource(R.string.zl_app_open_oneui_summary),
+            icon = Icons.Rounded.Speed
+        ),
+        ChoiceItem(
+            value = AppOpenStyle.TURBO,
+            title = stringResource(R.string.zl_app_open_turbo),
+            summary = stringResource(R.string.zl_app_open_turbo_summary),
+            icon = Icons.Rounded.Bolt
+        )
     )
 
     val pageTransitionChoices = listOf(
@@ -333,6 +383,17 @@ fun HomeScreenSettingsScreen(
                     choices = pageTransitionChoices,
                     selected = pageTransitionEffect,
                     onSelect = { pageTransitionEffect = it }
+                )
+            }
+
+            SettingsCard(
+                title = stringResource(R.string.zl_home_app_open_style),
+                icon = Icons.Rounded.OpenInFull
+            ) {
+                CompactChoiceGrid(
+                    choices = appOpenStyleChoices,
+                    selected = appOpenStyle,
+                    onSelect = { appOpenStyle = it }
                 )
             }
 

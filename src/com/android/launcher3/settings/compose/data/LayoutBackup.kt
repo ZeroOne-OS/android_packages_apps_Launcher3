@@ -238,7 +238,7 @@ object LayoutBackup {
             LauncherPrefs.FREEFORM_GESTURE, LauncherPrefs.LPNH_FULL_WIDTH,
             LauncherPrefs.CORNER_SWIPE_ACTION, LauncherPrefs.MOTION_STYLE,
             LauncherPrefs.MOTION_RESPONSE, LauncherPrefs.PAGE_TRANSITION_EFFECT,
-            LauncherPrefs.SURFACE_TRANSLUCENCY,
+            LauncherPrefs.APP_OPEN_STYLE, LauncherPrefs.SURFACE_TRANSLUCENCY,
             LauncherPrefs.BOUNCY_ANIMATIONS, LauncherPrefs.BOUNCY_STRENGTH,
             LauncherPrefs.BOUNCY_SPEED, LauncherPrefs.ICON_TAP_HAPTIC, LauncherPrefs.DRAWER_OPEN_HAPTIC,
             LauncherPrefs.OVERVIEW_GESTURE_ACTION, LauncherPrefs.FREEFORM_GESTURE_PROGRESS,
