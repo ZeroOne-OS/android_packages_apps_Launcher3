@@ -28,6 +28,7 @@ import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.LauncherModel
+import com.android.launcher3.LauncherPrefChangeListener
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.Utilities
 import com.android.launcher3.automation.AutomationRepository
@@ -222,6 +223,17 @@ constructor(
         val themeChangeListener = ThemeChangeListener { refreshAndReloadLauncher("theme-changed") }
         themeManager.addChangeListener(themeChangeListener)
         lifeCycle.addCloseable { themeManager.removeChangeListener(themeChangeListener) }
+
+        // Lawnicons grayscale map toggle: clear cached mono bitmaps and reload icons
+        val lawnIconPrefListener = LauncherPrefChangeListener {
+            if (it == LauncherPrefs.GRAYSCALE_ICON_MAP_LAWN.sharedPrefKey) {
+                refreshAndReloadLauncher("lawn-icons-changed")
+            }
+        }
+        prefs.addListener(lawnIconPrefListener, LauncherPrefs.GRAYSCALE_ICON_MAP_LAWN)
+        lifeCycle.addCloseable {
+            prefs.removeListener(lawnIconPrefListener, LauncherPrefs.GRAYSCALE_ICON_MAP_LAWN)
+        }
 
         // Icon changes
         lifeCycle.addCloseable(

@@ -172,7 +172,7 @@ constructor(
         // the fallback icon
         if (!loadIconFromDb(info)) {
             Log.d(TAG, "loadIconFromDb failed, getting from cache - intent=$intent")
-            iconCache.getTitleAndIcon(info, CacheLookupFlag.DEFAULT_LOOKUP_FLAG)
+            iconCache.getTitleAndIcon(info, DESKTOP_ICON_FLAG)
         }
 
         if (hasRestoreFlag(WorkspaceItemInfo.FLAG_RESTORED_ICON) || isArchived) {
@@ -269,13 +269,13 @@ constructor(
             iconCache.getTitleAndIcon(
                 info,
                 launcherActivityInfo,
-                CacheLookupFlag.DEFAULT_LOOKUP_FLAG.withUseLowRes(useLowResIcon),
+                DESKTOP_ICON_FLAG.withUseLowRes(useLowResIcon),
             )
         } else if (loadIconFromCache && !info.isInactiveArchive) {
             iconCache.getTitleAndIcon(
                 info,
                 launcherActivityInfo,
-                CacheLookupFlag.DEFAULT_LOOKUP_FLAG.withUseLowRes(useLowResIcon),
+                DESKTOP_ICON_FLAG.withUseLowRes(useLowResIcon),
             )
             if (iconCache.isDefaultIcon(info.bitmap, user)) {
                 Log.d(

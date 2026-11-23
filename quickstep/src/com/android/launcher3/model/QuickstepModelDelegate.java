@@ -82,7 +82,7 @@ public class QuickstepModelDelegate extends ModelDelegate {
 
     @VisibleForTesting
     final PredictorState mAllPredictionAppsState = new PredictorState(
-            CONTAINER_ALL_APPS_PREDICTION, "all_apps_predictions", DEFAULT_LOOKUP_FLAG);
+            CONTAINER_ALL_APPS_PREDICTION, "all_apps_predictions", DESKTOP_ICON_FLAG);
     @VisibleForTesting
     final PredictorState mHotseatPredictionState = new PredictorState(
             CONTAINER_HOTSEAT_PREDICTION, "hotseat_predictions", DESKTOP_ICON_FLAG);

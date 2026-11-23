@@ -73,6 +73,7 @@ import com.android.launcher3.homescreenfiles.HomeScreenFilesUpdateTask;
 import com.android.launcher3.icons.CacheableShortcutCachingLogic;
 import com.android.launcher3.icons.CacheableShortcutInfo;
 import com.android.launcher3.icons.IconCache;
+import com.android.launcher3.icons.cache.CacheLookupFlag;
 import com.android.launcher3.icons.cache.CachedObject;
 import com.android.launcher3.icons.cache.CachedObjectCachingLogic;
 import com.android.launcher3.icons.cache.IconCacheUpdateHandler;
@@ -742,6 +743,10 @@ public class LoaderTask implements Runnable {
             List<IconRequestInfo<WorkspaceItemInfo>> workspaceRequestInfos,
             boolean isRestoreFromBackup
     ) {
+        boolean themeAllApps = LauncherPrefs.ALLAPPS_ICON_CUSTOMIZATION.get(mContext);
+        CacheLookupFlag appLookupFlag = DEFAULT_LOOKUP_FLAG
+                .withUseLowRes(false)
+                .withThemeIcon(themeAllApps);
         if (Flags.restoreArchivedAppIconsFromDb() && isRestoreFromBackup) {
             Optional<IconRequestInfo<WorkspaceItemInfo>> workspaceIconRequest =
                     workspaceRequestInfos.stream()
@@ -758,14 +763,14 @@ public class LoaderTask implements Runnable {
                         activityInfo,
                         workspaceIconRequest.get().iconBlob,
                         workspaceIconRequest.get().isBlobFullBleed,
-                        DEFAULT_LOOKUP_FLAG.withUseLowRes(false)
+                        appLookupFlag
                 );
                 if (!iconRequestInfo.loadIconFromDbBlob(mContext)) {
                     Log.d(TAG, "AppInfo Icon failed to load from blob, using cache.");
                     mIconCache.getTitleAndIcon(
                             appInfo,
                             iconRequestInfo.launcherActivityInfo,
-                            DEFAULT_LOOKUP_FLAG
+                            appLookupFlag
                     );
                 }
                 return iconRequestInfo;
@@ -776,8 +781,7 @@ public class LoaderTask implements Runnable {
                         + ", isArchived: " + activityInfo.getApplicationInfo().isArchived);
             }
         }
-        return new IconRequestInfo<>(appInfo, activityInfo,
-                DEFAULT_LOOKUP_FLAG.withUseLowRes(false));
+        return new IconRequestInfo<>(appInfo, activityInfo, appLookupFlag);
     }
 
     private List<ShortcutInfo> loadDeepShortcuts() {

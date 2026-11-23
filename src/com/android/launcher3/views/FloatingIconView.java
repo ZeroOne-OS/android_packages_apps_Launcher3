@@ -350,7 +350,7 @@ public class FloatingIconView extends FrameLayout implements
             IconLoader.Result fullIcon = null;
             if (supportsAdaptiveIcons) {
                 boolean shouldThemeIcon = (btvIcon instanceof FastBitmapDrawable fbd)
-                        && fbd.isCreatedForTheme();
+                        && fbd.isThemed();
                 fullIcon = l.getActivityComponent().getIconLoader().getFullDrawable(
                         info, width, height, shouldThemeIcon);
             } else if (!(originalView instanceof BubbleTextView)

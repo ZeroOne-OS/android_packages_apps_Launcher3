@@ -50,6 +50,7 @@ public class LauncherIconProvider extends IconProvider {
     private static final Map<String, ThemeData> DISABLED_MAP = Collections.emptyMap();
 
     private Map<String, ThemeData> mThemedIconMap;
+    private Boolean mLastUseLawn;
 
     protected final ThemeManager mThemeManager;
 
@@ -70,18 +71,30 @@ public class LauncherIconProvider extends IconProvider {
     @Override
     public void updateSystemState() {
         super.updateSystemState();
+        boolean useLawn = LauncherPrefs.GRAYSCALE_ICON_MAP_LAWN.get(mContext);
+        if (mLastUseLawn != null && mLastUseLawn != useLawn) {
+            mThemedIconMap = FeatureFlags.USE_LOCAL_ICON_OVERRIDES.get() ? null : DISABLED_MAP;
+        }
+        mLastUseLawn = useLawn;
+        String themeKey = mThemeManager.getIconState().getThemeCode()
+                + (useLawn ? ":lawn" : ":stock");
         mSystemState = mSystemState.withTheme(
-                mThemeManager.getIconState().getThemeCode(),
+                themeKey,
                 mThemeManager.getIconState().isCircle());
     }
 
     private Map<String, ThemeData> getThemedIconMap() {
-        if (mThemedIconMap != null) {
+        boolean useLawn = LauncherPrefs.GRAYSCALE_ICON_MAP_LAWN.get(mContext);
+        if (mThemedIconMap != null && mLastUseLawn != null && mLastUseLawn == useLawn) {
+            return mThemedIconMap;
+        }
+        if (!FeatureFlags.USE_LOCAL_ICON_OVERRIDES.get()) {
+            mLastUseLawn = useLawn;
+            mThemedIconMap = DISABLED_MAP;
             return mThemedIconMap;
         }
         ArrayMap<String, ThemeData> map = new ArrayMap<>();
         Resources res = mContext.getResources();
-        boolean useLawn = LauncherPrefs.GRAYSCALE_ICON_MAP_LAWN.get(mContext);
         int mapRes = useLawn ? R.xml.grayscale_icon_map_lawn : R.xml.grayscale_icon_map_stock;
         try (XmlResourceParser parser = res.getXml(mapRes)) {
             final int depth = parser.getDepth();
@@ -105,6 +118,7 @@ public class LauncherIconProvider extends IconProvider {
         } catch (Exception e) {
             Log.e(TAG, "Unable to parse icon map", e);
         }
+        mLastUseLawn = useLawn;
         mThemedIconMap = map;
         return mThemedIconMap;
     }
