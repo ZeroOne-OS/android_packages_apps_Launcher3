@@ -173,7 +173,10 @@ object SettingsSearchIndex {
             "swipe right left animation page transition effect cube depth stack zoom accordion windmill")
         val appOpen = s(R.string.zl_home_app_open_style)
         add(home, appOpen, appOpen, s(R.string.zl_home_app_open_style_summary),
-            "app launch open opening animation style coloros oxygenos ios hyperos oneui turbo spring")
+            "app launch open close opening closing animation style coloros oxygenos ios hyperos oneui turbo spring")
+        add(home, appOpen, s(R.string.zl_home_app_open_wallpaper_zoom),
+            s(R.string.zl_home_app_open_wallpaper_zoom_summary),
+            "wallpaper zoom in out app open close coloros depth")
 
         val icons = SettingsSubscreen.ICONS
         val shape = s(R.string.zl_icons_shape)

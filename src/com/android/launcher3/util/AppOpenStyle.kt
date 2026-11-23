@@ -11,8 +11,9 @@ import android.view.animation.PathInterpolator
 import com.android.launcher3.LauncherPrefs
 
 /**
- * Selectable app-opening animation profiles for QuickstepTransitionManager.
- * Read live per launch so switching styles in settings requires no launcher restart.
+ * Selectable app-opening and app-closing animation profiles for QuickstepTransitionManager,
+ * RectFSpringAnim, and ScalingWorkspaceRevealAnim.
+ * Read live per transition so switching styles in settings requires no launcher restart.
  */
 object AppOpenStyle {
 
@@ -38,11 +39,20 @@ object AppOpenStyle {
         val workspaceAlpha: Float,
         val workspaceDurationMs: Int,
         val workspaceInterpolator: Interpolator?,
+        // App closing spring multipliers (RectFSpringAnim.DefaultSpringConfig)
+        val closeStiffnessGain: Float,
+        val closeDampingGain: Float,
+        val closeScaleStiffnessGain: Float,
+        // Workspace & wallpaper reveal parameters when closing back to Home
+        val closeRevealDurationMs: Long,
+        val closeRevealFromScale: Float,
+        val closeRevealInterpolator: Interpolator?,
     )
 
     private val COLOROS_MAIN: Interpolator = PathInterpolator(0.18f, 0.90f, 0.14f, 1.00f)
     private val COLOROS_X: Interpolator = PathInterpolator(0.14f, 0.95f, 0.20f, 1.00f)
     private val COLOROS_WS: Interpolator = PathInterpolator(0.20f, 0.85f, 0.20f, 1.00f)
+    private val COLOROS_CLOSE: Interpolator = PathInterpolator(0.16f, 0.92f, 0.18f, 1.00f)
 
     private val IOS_SPRING: Interpolator = PathInterpolator(0.22f, 1.00f, 0.36f, 1.00f)
     private val IOS_WS: Interpolator = PathInterpolator(0.25f, 0.90f, 0.35f, 1.00f)
@@ -69,6 +79,12 @@ object AppOpenStyle {
         workspaceAlpha = 1f,
         workspaceDurationMs = 350,
         workspaceInterpolator = null,
+        closeStiffnessGain = 1.0f,
+        closeDampingGain = 1.0f,
+        closeScaleStiffnessGain = 1.0f,
+        closeRevealDurationMs = 1000L,
+        closeRevealFromScale = 0.85f,
+        closeRevealInterpolator = null,
     )
 
     private val SPEC_COLOROS = Spec(
@@ -82,6 +98,12 @@ object AppOpenStyle {
         workspaceAlpha = 0.84f,
         workspaceDurationMs = 380,
         workspaceInterpolator = COLOROS_WS,
+        closeStiffnessGain = 0.86f,
+        closeDampingGain = 0.88f,
+        closeScaleStiffnessGain = 0.90f,
+        closeRevealDurationMs = 560L,
+        closeRevealFromScale = 0.84f,
+        closeRevealInterpolator = COLOROS_CLOSE,
     )
 
     private val SPEC_IOS = Spec(
@@ -95,6 +117,12 @@ object AppOpenStyle {
         workspaceAlpha = 0.72f,
         workspaceDurationMs = 420,
         workspaceInterpolator = IOS_WS,
+        closeStiffnessGain = 0.82f,
+        closeDampingGain = 0.96f,
+        closeScaleStiffnessGain = 0.85f,
+        closeRevealDurationMs = 620L,
+        closeRevealFromScale = 0.86f,
+        closeRevealInterpolator = IOS_SPRING,
     )
 
     private val SPEC_HYPEROS = Spec(
@@ -108,6 +136,12 @@ object AppOpenStyle {
         workspaceAlpha = 0.88f,
         workspaceDurationMs = 320,
         workspaceInterpolator = HYPEROS_WS,
+        closeStiffnessGain = 1.18f,
+        closeDampingGain = 0.90f,
+        closeScaleStiffnessGain = 1.16f,
+        closeRevealDurationMs = 460L,
+        closeRevealFromScale = 0.88f,
+        closeRevealInterpolator = HYPEROS_MAIN,
     )
 
     private val SPEC_ONEUI = Spec(
@@ -121,6 +155,12 @@ object AppOpenStyle {
         workspaceAlpha = 0.86f,
         workspaceDurationMs = 380,
         workspaceInterpolator = ONEUI_WS,
+        closeStiffnessGain = 0.90f,
+        closeDampingGain = 1.00f,
+        closeScaleStiffnessGain = 0.92f,
+        closeRevealDurationMs = 580L,
+        closeRevealFromScale = 0.88f,
+        closeRevealInterpolator = ONEUI_MAIN,
     )
 
     private val SPEC_TURBO = Spec(
@@ -134,6 +174,12 @@ object AppOpenStyle {
         workspaceAlpha = 0.94f,
         workspaceDurationMs = 220,
         workspaceInterpolator = TURBO_WS,
+        closeStiffnessGain = 1.55f,
+        closeDampingGain = 0.98f,
+        closeScaleStiffnessGain = 1.50f,
+        closeRevealDurationMs = 300L,
+        closeRevealFromScale = 0.93f,
+        closeRevealInterpolator = TURBO_MAIN,
     )
 
     @JvmStatic

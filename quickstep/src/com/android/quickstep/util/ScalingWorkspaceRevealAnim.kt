@@ -50,6 +50,8 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_DEPTH_CONTROLLER
 import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
 import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
 import com.android.launcher3.uioverrides.QuickstepLauncher
+import com.android.launcher3.util.AppOpenStyle
+import com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE
 import com.android.quickstep.views.RecentsView
 
 const val TAG = "ScalingWorkspaceRevealAnim"
@@ -90,7 +92,10 @@ class ScalingWorkspaceRevealAnim(
         val BLUR_INTERPOLATOR = Interpolators.clampToProgress(EMPHASIZED, 0f, 0.666f)
     }
 
-    private val animation = PendingAnimation(SCALE_DURATION_MS)
+    private val openSpec = AppOpenStyle.spec(launcher)
+    private val scaleDurationMs = openSpec.closeRevealDurationMs
+    private val scaleInterpolator = openSpec.closeRevealInterpolator ?: SCALE_INTERPOLATOR
+    private val animation = PendingAnimation(scaleDurationMs)
     private var blurLayer: SurfaceControl? = null
     private var surfaceTransactionApplier: SurfaceTransactionApplier =
         SurfaceTransactionApplier(launcher.dragLayer)
@@ -125,7 +130,7 @@ class ScalingWorkspaceRevealAnim(
             if (workspace.scaleX != MAX_SIZE) {
                 workspace.scaleX
             } else {
-                MIN_SIZE
+                openSpec.closeRevealFromScale
             }
 
         // Scale the Workspace and Hotseat around the same pivot.
@@ -135,20 +140,20 @@ class ScalingWorkspaceRevealAnim(
             WORKSPACE_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WORKSPACE_STATE],
             fromSize,
             MAX_SIZE,
-            SCALE_INTERPOLATOR,
+            scaleInterpolator,
         )
         animation.addFloat(
             hotseat,
             HOTSEAT_SCALE_PROPERTY_FACTORY[SCALE_INDEX_WORKSPACE_STATE],
             fromSize,
             MAX_SIZE,
-            SCALE_INTERPOLATOR,
+            scaleInterpolator,
         )
 
         if (playAlphaReveal) {
             // Fade in quickly at the beginning of the animation, so the content doesn't look like
             // it's popping into existence out of nowhere.
-            val fadeClamp = FADE_DURATION_MS.toFloat() / SCALE_DURATION_MS
+            val fadeClamp = (FADE_DURATION_MS.toFloat() / scaleDurationMs).coerceAtMost(1f)
             workspace.alpha = MIN_ALPHA
             animation.setFloat(
                 workspace,
@@ -169,13 +174,13 @@ class ScalingWorkspaceRevealAnim(
         }
 
         val transitionConfig = StateAnimationConfig()
-        transitionConfig.duration = SCALE_DURATION_MS
+        transitionConfig.duration = scaleDurationMs
 
-        var depthController: LauncherDepthController? = null
+        val depthController: LauncherDepthController? =
+            (launcher as? QuickstepLauncher)?.depthController
         if (playBlur) {
             // Match the Wallpaper depth to the rest of the content.
-            depthController = (launcher as? QuickstepLauncher)?.depthController
-            transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
+            transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, scaleInterpolator)
             depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
             depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
             depthController?.setStateWithAnimation(
@@ -202,6 +207,18 @@ class ScalingWorkspaceRevealAnim(
                 animation,
                 LauncherState.NORMAL,
                 transitionConfig,
+            )
+        }
+
+        if (depthController != null && LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(launcher)) {
+            val startZoom = maxOf(depthController.appLaunchZoom.value, 1f)
+            depthController.appLaunchZoom.value = startZoom
+            animation.addFloat(
+                depthController.appLaunchZoom,
+                MULTI_PROPERTY_VALUE,
+                startZoom,
+                0f,
+                scaleInterpolator,
             )
         }
 
@@ -285,6 +302,7 @@ class ScalingWorkspaceRevealAnim(
                     Animations.setOngoingAnimation(workspace, animation = null)
                     Animations.setOngoingAnimation(hotseat, animation = null)
                     removeBlurLayer()
+                    depthController?.appLaunchZoom?.value = 0f
                     depthController?.pauseBlursOnWindows(false)
                 }
             )

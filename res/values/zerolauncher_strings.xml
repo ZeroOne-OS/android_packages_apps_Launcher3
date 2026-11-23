@@ -170,9 +170,11 @@
     <string name="zl_page_effect_windmill">Windmill</string>
     <string name="zl_page_effect_windmill_summary">Playful bottom-pivot arc</string>
 
-    <!-- App opening animation styles -->
-    <string name="zl_home_app_open_style">App opening animation</string>
-    <string name="zl_home_app_open_style_summary">Choose how apps launch and expand from icons</string>
+    <!-- App opening & closing animation styles -->
+    <string name="zl_home_app_open_style">App open &amp; close animation</string>
+    <string name="zl_home_app_open_style_summary">Choose how apps open, close, and zoom back to icons</string>
+    <string name="zl_home_app_open_wallpaper_zoom">Wallpaper zoom on app transition</string>
+    <string name="zl_home_app_open_wallpaper_zoom_summary">Smoothly zoom wallpaper in and out when opening and closing apps</string>
     <string name="zl_app_open_default">Default</string>
     <string name="zl_app_open_default_summary">Stock AOSP / Pixel curve</string>
     <string name="zl_app_open_coloros">ColorOS</string>

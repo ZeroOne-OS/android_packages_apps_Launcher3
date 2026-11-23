@@ -395,6 +395,13 @@ fun HomeScreenSettingsScreen(
                     selected = appOpenStyle,
                     onSelect = { appOpenStyle = it }
                 )
+                SettingSwitch(
+                    title = stringResource(R.string.zl_home_app_open_wallpaper_zoom),
+                    subtitle = stringResource(R.string.zl_home_app_open_wallpaper_zoom_summary),
+                    checked = wallpaperZooming,
+                    onCheckedChange = { wallpaperZooming = it },
+                    icon = Icons.Rounded.Wallpaper
+                )
             }
 
             SettingsCard(

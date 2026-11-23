@@ -120,9 +120,12 @@ public class DepthController<
 
     @Override
     public void setState(STATE toState) {
-        stateDepth.setValue(toState.getDepth(mContainer));
+        float depth = toState.getDepth(mContainer);
+        stateDepth.setValue(depth);
         if (toState == mContainer.getBackgroundAppState()) {
             addOnDrawListener();
+        } else if (depth == 0f) {
+            appLaunchZoom.setValue(0f);
         }
     }
 

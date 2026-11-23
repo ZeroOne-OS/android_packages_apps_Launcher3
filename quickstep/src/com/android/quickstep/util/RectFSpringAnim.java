@@ -455,12 +455,21 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
             super(context, startRect, targetRect);
 
             ResourceProvider rp = DynamicResource.provider(context);
+            com.android.launcher3.util.AppOpenStyle.Spec openSpec =
+                    com.android.launcher3.util.AppOpenStyle.spec(context);
             tracking = getDefaultTracking(deviceProfile);
-            stiffnessX = rp.getFloat(R.dimen.swipe_up_rect_x_stiffness);
-            stiffnessY = rp.getFloat(R.dimen.swipe_up_rect_y_stiffness);
-            dampingX = rp.getFloat(R.dimen.swipe_up_rect_x_damping_ratio);
-            dampingY = rp.getFloat(R.dimen.swipe_up_rect_y_damping_ratio);
-            rectStiffness = rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness_v2);
+            stiffnessX = rp.getFloat(R.dimen.swipe_up_rect_x_stiffness)
+                    * openSpec.getCloseStiffnessGain();
+            stiffnessY = rp.getFloat(R.dimen.swipe_up_rect_y_stiffness)
+                    * openSpec.getCloseStiffnessGain();
+            dampingX = Math.max(0.45f, Math.min(1f,
+                    rp.getFloat(R.dimen.swipe_up_rect_x_damping_ratio)
+                            * openSpec.getCloseDampingGain()));
+            dampingY = Math.max(0.45f, Math.min(1f,
+                    rp.getFloat(R.dimen.swipe_up_rect_y_damping_ratio)
+                            * openSpec.getCloseDampingGain()));
+            rectStiffness = rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness_v2)
+                    * openSpec.getCloseScaleStiffnessGain();
 
             this.startRect = startRect;
             this.targetRect = targetRect;

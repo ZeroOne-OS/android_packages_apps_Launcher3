@@ -72,7 +72,8 @@ public class BaseDepthControllerImpl<
     private static final int DEPTH_INDEX_COUNT = 2;
 
     private static final int ZOOM_INDEX_FOLDER = 0;
-    private static final int ZOOM_INDEX_COUNT = 1;
+    private static final int ZOOM_INDEX_APP_LAUNCH = 1;
+    private static final int ZOOM_INDEX_COUNT = 2;
 
     // b/291401432
     protected static final String TAG = "BaseDepthController";
@@ -85,6 +86,8 @@ public class BaseDepthControllerImpl<
     public final MultiProperty widgetDepth;
     /** Property to set just the wallpaper zoom for folder expansion. */
     public final MultiProperty folderZoom;
+    /** Property to set just the wallpaper zoom during app open/close transitions. */
+    public final MultiProperty appLaunchZoom;
 
     /**
      * Blur radius when completely zoomed out, in pixels.
@@ -144,14 +147,13 @@ public class BaseDepthControllerImpl<
         stateDepth = depthProperty.get(DEPTH_INDEX_STATE_TRANSITION);
         widgetDepth = depthProperty.get(DEPTH_INDEX_WIDGET);
 
-        if (Flags.enableExpressiveFolderExpansion()) {
-            MultiPropertyFactory<AnimatedFloat> folderZoomFactory =
-                    new MultiPropertyFactory<>(mWallpaperZoomOnly, AnimatedFloat.VALUE,
-                            ZOOM_INDEX_COUNT, Float::max);
-            folderZoom = folderZoomFactory.get(ZOOM_INDEX_FOLDER);
-        } else {
-            folderZoom = null;
-        }
+        MultiPropertyFactory<AnimatedFloat> zoomFactory =
+                new MultiPropertyFactory<>(mWallpaperZoomOnly, AnimatedFloat.VALUE,
+                        ZOOM_INDEX_COUNT, Float::max);
+        folderZoom = Flags.enableExpressiveFolderExpansion()
+                ? zoomFactory.get(ZOOM_INDEX_FOLDER)
+                : null;
+        appLaunchZoom = zoomFactory.get(ZOOM_INDEX_APP_LAUNCH);
 
         mEarlyWakeupInfo.token = new Binder();
         mEarlyWakeupInfo.trace = BaseDepthControllerImpl.class.getName();
@@ -227,10 +229,7 @@ public class BaseDepthControllerImpl<
             boolean applyImmediately, boolean skipSimilarBlur) {
 
         IBinder windowToken = mContainer.getRootView().getWindowToken();
-        float wallpaperZoom = mDepth;
-        if (Flags.enableExpressiveFolderExpansion()) {
-            wallpaperZoom = Math.max(wallpaperZoom, mWallpaperZoomOnly.value);
-        }
+        float wallpaperZoom = Math.max(mDepth, mWallpaperZoomOnly.value);
 
         if (!LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer)) {
             wallpaperZoom = 1f;

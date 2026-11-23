@@ -157,9 +157,11 @@
     <string name="zl_page_effect_windmill">Kincir</string>
     <string name="zl_page_effect_windmill_summary">Lengkungan putar dari bawah</string>
 
-    <!-- App opening animation styles -->
-    <string name="zl_home_app_open_style">Animasi buka aplikasi</string>
-    <string name="zl_home_app_open_style_summary">Pilih gaya animasi saat membuka aplikasi dari ikon</string>
+    <!-- App opening & closing animation styles -->
+    <string name="zl_home_app_open_style">Animasi buka &amp; tutup aplikasi</string>
+    <string name="zl_home_app_open_style_summary">Pilih gaya animasi saat membuka dan menutup aplikasi ke ikon</string>
+    <string name="zl_home_app_open_wallpaper_zoom">Zoom wallpaper saat transisi aplikasi</string>
+    <string name="zl_home_app_open_wallpaper_zoom_summary">Efek zoom in &amp; zoom out wallpaper secara halus saat buka dan tutup aplikasi</string>
     <string name="zl_app_open_default">Bawaan</string>
     <string name="zl_app_open_default_summary">Kurva standar AOSP / Pixel</string>
     <string name="zl_app_open_coloros">ColorOS</string>

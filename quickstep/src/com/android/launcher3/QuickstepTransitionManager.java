@@ -714,14 +714,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 ? new float[]{1, 0}
                 : new float[]{0, 1};
 
-        AppOpenStyle.Spec openSpec = isAppOpening ? AppOpenStyle.spec(mLauncher) : null;
-        float workspaceTargetScale = (openSpec != null && openSpec.getWorkspaceScale() > 0f)
+        AppOpenStyle.Spec openSpec = AppOpenStyle.spec(mLauncher);
+        float workspaceTargetScale = openSpec.getWorkspaceScale() > 0f
                 ? openSpec.getWorkspaceScale()
                 : mDeviceProfile.getWorkspaceProfile().getWorkspaceContentScale();
 
         float[] scales = isAppOpening
                 ? new float[]{1, workspaceTargetScale}
-                : new float[]{mDeviceProfile.getWorkspaceProfile().getWorkspaceContentScale(), 1};
+                : new float[]{workspaceTargetScale, 1};
 
         // Pause expensive view updates as they can lead to layer thrashing and skipped frames.
         mLauncher.pauseExpensiveViewUpdates();
@@ -817,14 +817,36 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 scaleAnim.setInterpolator(wsInterpolator);
                 launcherAnimator.play(scaleAnim);
 
-                if (openSpec != null && openSpec.getWorkspaceAlpha() < 0.999f) {
+                if (isAppOpening && openSpec.getWorkspaceAlpha() < 0.999f) {
                     ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(
                             view, View.ALPHA, view.getAlpha(), openSpec.getWorkspaceAlpha())
                             .setDuration(wsDuration);
                     alphaAnim.setInterpolator(wsInterpolator);
                     launcherAnimator.play(alphaAnim);
+                } else if (!isAppOpening && openSpec.getWorkspaceAlpha() < 0.999f) {
+                    view.setAlpha(openSpec.getWorkspaceAlpha());
+                    ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(
+                            view, View.ALPHA, openSpec.getWorkspaceAlpha(), 1f)
+                            .setDuration(wsDuration);
+                    alphaAnim.setInterpolator(wsInterpolator);
+                    launcherAnimator.play(alphaAnim);
                 }
             });
+
+            if (!isAppOpening && LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mLauncher)) {
+                int wsDuration = openSpec.getWorkspaceDurationMs();
+                Interpolator wsInterpolator = openSpec.getCloseRevealInterpolator() != null
+                        ? openSpec.getCloseRevealInterpolator() : DECELERATE_1_5;
+                float startZoom = Math.max(
+                        mLauncher.getDepthController().appLaunchZoom.getValue(), 1f);
+                ObjectAnimator zoomBackAnim = ObjectAnimator.ofFloat(
+                        mLauncher.getDepthController().appLaunchZoom,
+                        MULTI_PROPERTY_VALUE,
+                        startZoom, 0f)
+                        .setDuration(wsDuration);
+                zoomBackAnim.setInterpolator(wsInterpolator);
+                launcherAnimator.play(zoomBackAnim);
+            }
 
             endListener = () -> {
                 viewsToAnimate.forEach(view -> {
@@ -835,6 +857,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     // Reset the cached animation.
                     Animations.Companion.setOngoingAnimation(view, null /* animation */);
                 });
+                if (!isAppOpening) {
+                    mLauncher.getDepthController().appLaunchZoom.setValue(0f);
+                }
                 mLauncher.resumeExpensiveViewUpdates();
             };
         }
@@ -1423,9 +1448,21 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
-    /** Returns animator that controls depth/blur of the background during app/widget opening. */
+    /** Returns animator that controls depth/blur/wallpaper zoom during app/widget opening. */
     private Animator getBackgroundAnimator() {
+        AppOpenStyle.Spec openSpec = AppOpenStyle.spec(mLauncher);
         if (!Flags.allAppsSurface()) {
+            if (LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mLauncher)) {
+                Interpolator zoomInterp = openSpec.getWorkspaceInterpolator() != null
+                        ? openSpec.getWorkspaceInterpolator() : DECELERATE_1_5;
+                ObjectAnimator zoomAnim = ObjectAnimator.ofFloat(
+                        mLauncher.getDepthController().appLaunchZoom,
+                        MULTI_PROPERTY_VALUE,
+                        0f, 1f);
+                zoomAnim.setDuration(openSpec.getDurationMs());
+                zoomAnim.setInterpolator(zoomInterp);
+                return zoomAnim;
+            }
             // Don't animate/blur the background for this launch, regardless of the launcher state.
             // We have too many performance issues with the blur.
             return new AnimatorSet();
