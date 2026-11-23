@@ -137,6 +137,26 @@
     <string name="zl_home_folder_blur_intensity">Intensitas blur folder</string>
     <string name="zl_home_folder_blur_intensity_summary">Atur tingkat blur untuk gaya Glass dan Blur (iOS 18) pada folder terbuka</string>
 
+    <!-- Page transition effects -->
+    <string name="zl_home_page_transition">Efek animasi geser</string>
+    <string name="zl_home_page_transition_summary">Gaya animasi saat menggeser antar halaman layar utama atau feed</string>
+    <string name="zl_page_effect_default">Bawaan</string>
+    <string name="zl_page_effect_default_summary">Geser datar standar</string>
+    <string name="zl_page_effect_depth">Depth</string>
+    <string name="zl_page_effect_depth_summary">Lapisan kedalaman halus</string>
+    <string name="zl_page_effect_cube_out">Kubus Luar</string>
+    <string name="zl_page_effect_cube_out_summary">Rotasi kubus 3D keluar</string>
+    <string name="zl_page_effect_cube_in">Kubus Dalam</string>
+    <string name="zl_page_effect_cube_in_summary">Rotasi kubus 3D cekung</string>
+    <string name="zl_page_effect_stack">Tumpukan Kartu</string>
+    <string name="zl_page_effect_stack_summary">Halaman menumpuk seperti kartu</string>
+    <string name="zl_page_effect_zoom">Zoom</string>
+    <string name="zl_page_effect_zoom_summary">Efek zoom keluar &amp; pudar</string>
+    <string name="zl_page_effect_accordion">Akordeon</string>
+    <string name="zl_page_effect_accordion_summary">Lipatan horizontal di tepi</string>
+    <string name="zl_page_effect_windmill">Kincir</string>
+    <string name="zl_page_effect_windmill_summary">Lengkungan putar dari bawah</string>
+
     <!-- Icons and theming settings -->
     <string name="zl_icons_live_preview">Pratinjau langsung</string>
     <string name="zl_icons_preview_phone">Telepon</string>

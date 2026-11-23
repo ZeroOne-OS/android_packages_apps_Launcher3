@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -62,12 +63,24 @@ fun SettingsSearchBar(
     modifier: Modifier = Modifier
 ) {
     val focus: FocusManager = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
-        placeholder = { Text(stringResource(R.string.zl_settings_search_hint)) },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        placeholder = {
+            Text(
+                stringResource(R.string.zl_settings_search_hint),
+                color = colors.onSurfaceVariant
+            )
+        },
+        leadingIcon = {
+            Icon(
+                Icons.Rounded.Search,
+                contentDescription = null,
+                tint = colors.primary
+            )
+        },
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
@@ -75,12 +88,20 @@ fun SettingsSearchBar(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(
                             R.string.home_screen_files_rename_dialog_clear_button
-                        )
+                        ),
+                        tint = colors.onSurfaceVariant
                     )
                 }
             }
         },
         shape = RoundedCornerShape(28.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = colors.surfaceBright,
+            unfocusedContainerColor = colors.surfaceBright,
+            focusedBorderColor = colors.primary,
+            unfocusedBorderColor = colors.outlineVariant.copy(alpha = 0.5f),
+            cursorColor = colors.primary
+        ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         modifier = modifier.fillMaxWidth()

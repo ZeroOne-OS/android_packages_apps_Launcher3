@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Feed
+import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bedtime
@@ -26,14 +29,19 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewDay
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,10 +54,12 @@ import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.util.DockStyle
 import com.android.launcher3.util.FolderStyle
+import com.android.launcher3.util.PageTransitionEffect
 import com.android.launcher3.touch.HomeGestureActions
 import com.android.launcher3.settings.compose.components.ChoiceItem
 import com.android.launcher3.settings.compose.components.ChoiceList
 import com.android.launcher3.settings.compose.components.ColorSettingRow
+import com.android.launcher3.settings.compose.components.CompactChoiceGrid
 import com.android.launcher3.settings.compose.components.NavRow
 import com.android.launcher3.settings.compose.components.ScreenScaffold
 import com.android.launcher3.settings.compose.components.SettingSlider
@@ -140,6 +150,61 @@ fun HomeScreenSettingsScreen(
         FolderStyle.DEFAULT_BLUR_INTENSITY
     )
     var folderOpacity by rememberIntPref("pref_folder_opacity", FolderStyle.DEFAULT_OPACITY)
+    var pageTransitionEffect by rememberStringPref(
+        "pref_page_transition_effect",
+        PageTransitionEffect.DEFAULT
+    )
+
+    val pageTransitionChoices = listOf(
+        ChoiceItem(
+            value = PageTransitionEffect.DEFAULT,
+            title = stringResource(R.string.zl_page_effect_default),
+            summary = stringResource(R.string.zl_page_effect_default_summary),
+            icon = Icons.Rounded.SwipeRight
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.DEPTH,
+            title = stringResource(R.string.zl_page_effect_depth),
+            summary = stringResource(R.string.zl_page_effect_depth_summary),
+            icon = Icons.Rounded.Layers
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.CUBE_OUT,
+            title = stringResource(R.string.zl_page_effect_cube_out),
+            summary = stringResource(R.string.zl_page_effect_cube_out_summary),
+            icon = Icons.Rounded.ViewInAr
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.CUBE_IN,
+            title = stringResource(R.string.zl_page_effect_cube_in),
+            summary = stringResource(R.string.zl_page_effect_cube_in_summary),
+            icon = Icons.Rounded.ViewCarousel
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.STACK,
+            title = stringResource(R.string.zl_page_effect_stack),
+            summary = stringResource(R.string.zl_page_effect_stack_summary),
+            icon = Icons.Rounded.FilterNone
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.ZOOM,
+            title = stringResource(R.string.zl_page_effect_zoom),
+            summary = stringResource(R.string.zl_page_effect_zoom_summary),
+            icon = Icons.Rounded.ZoomOutMap
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.ACCORDION,
+            title = stringResource(R.string.zl_page_effect_accordion),
+            summary = stringResource(R.string.zl_page_effect_accordion_summary),
+            icon = Icons.Rounded.CompareArrows
+        ),
+        ChoiceItem(
+            value = PageTransitionEffect.WINDMILL,
+            title = stringResource(R.string.zl_page_effect_windmill),
+            summary = stringResource(R.string.zl_page_effect_windmill_summary),
+            icon = Icons.Rounded.RotateRight
+        )
+    )
 
     val dockStyleChoices = listOf(
         ChoiceItem(
@@ -257,6 +322,17 @@ fun HomeScreenSettingsScreen(
                     subtitle = stringResource(R.string.auto_hide_dots_summary),
                     checked = autoHideDots,
                     onCheckedChange = { autoHideDots = it }
+                )
+            }
+
+            SettingsCard(
+                title = stringResource(R.string.zl_home_page_transition),
+                icon = Icons.Rounded.Animation
+            ) {
+                CompactChoiceGrid(
+                    choices = pageTransitionChoices,
+                    selected = pageTransitionEffect,
+                    onSelect = { pageTransitionEffect = it }
                 )
             }
 

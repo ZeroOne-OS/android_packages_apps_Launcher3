@@ -168,6 +168,9 @@ object SettingsSearchIndex {
             s(R.string.zl_home_folder_blur_intensity_summary),
             "folder blur intensity glass ios 18 frosted radius")
         add(home, folder, s(R.string.background_opacity_title), null, "folder transparency opacity")
+        val transition = s(R.string.zl_home_page_transition)
+        add(home, transition, transition, s(R.string.zl_home_page_transition_summary),
+            "swipe right left animation page transition effect cube depth stack zoom accordion windmill")
 
         val icons = SettingsSubscreen.ICONS
         val shape = s(R.string.zl_icons_shape)

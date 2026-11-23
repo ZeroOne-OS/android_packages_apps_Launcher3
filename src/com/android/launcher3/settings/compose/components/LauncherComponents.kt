@@ -60,8 +60,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -119,7 +123,7 @@ fun Modifier.squishable(enabled: Boolean = true, scaleDown: Float = 0.94f): Modi
 }
 
 /**
- * Main Bento Section Card with large rounded corners and tonal depth.
+ * Main Bento Section Card with large rounded corners and tonal Monet depth.
  */
 @Composable
 fun SettingsCard(
@@ -133,7 +137,7 @@ fun SettingsCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.surfaceBright
         )
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -142,9 +146,9 @@ fun SettingsCard(
                 modifier = Modifier.padding(bottom = 16.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(38.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    modifier = Modifier.size(40.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -170,8 +174,26 @@ fun SettingsCard(
     }
 }
 
+private fun contrastOver(ink: Color, background: Color): Float {
+    val a = ink.compositeOver(background).luminance() + 0.05f
+    val b = background.luminance() + 0.05f
+    return maxOf(a, b) / minOf(a, b)
+}
+
+private fun readableGradientEnd(start: Color, end: Color, ink: Color): Color {
+    val dim = ink.copy(alpha = 0.78f)
+    val target = minOf(4.5f, contrastOver(dim, start))
+    val toward = if (ink.luminance() > 0.5f) Color.Black else Color.White
+    for (step in 0..20) {
+        val candidate = lerp(end, toward, step / 20f)
+        if (contrastOver(dim, candidate) >= target) return candidate
+    }
+    return start
+}
+
 /**
- * Bento Hero Card at the top of the settings hub (similar to ZeroEngine Home/Charging).
+ * Bento Hero Card at the top of the settings hub with expressive Monet dynamic gradient,
+ * matching ZeroEngine & Android 17 Material 3 Expressive.
  */
 @Composable
 fun HeroOverviewCard(
@@ -183,28 +205,39 @@ fun HeroOverviewCard(
     metricsContent: (@Composable RowScope.() -> Unit)? = null,
     chipsContent: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val colors = MaterialTheme.colorScheme
+    val startColor = colors.primaryContainer
+    val inkColor = colors.onPrimaryContainer
+    val endColor = remember(startColor, colors.tertiaryContainer, inkColor) {
+        readableGradientEnd(startColor, colors.tertiaryContainer, inkColor)
+    }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.linearGradient(listOf(startColor, endColor)))
+                .padding(22.dp)
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Surface(
-                    modifier = Modifier.size(46.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                    modifier = Modifier.size(48.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = inkColor.copy(alpha = 0.14f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = inkColor,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -215,19 +248,19 @@ fun HeroOverviewCard(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = inkColor
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = inkColor.copy(alpha = 0.8f)
                     )
                 }
                 trailingAction?.invoke()
             }
 
             metricsContent?.let {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -249,7 +282,7 @@ fun HeroOverviewCard(
 }
 
 /**
- * Metric tile inside Bento cards (e.g., Grid: 5x5, Theme: Stock, Memory).
+ * Metric tile inside Bento cards (e.g., Grid: 5x5, Theme: Stock, Recents).
  */
 @Composable
 fun RowScope.MetricTile(
@@ -257,15 +290,34 @@ fun RowScope.MetricTile(
     value: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    highlight: Boolean = false
+    highlight: Boolean = false,
+    onHero: Boolean = true
 ) {
+    val colors = MaterialTheme.colorScheme
+    val bgColor = when {
+        onHero && highlight -> colors.primary.copy(alpha = 0.22f)
+        onHero -> colors.onPrimaryContainer.copy(alpha = 0.11f)
+        highlight -> colors.primaryContainer.copy(alpha = 0.65f)
+        else -> colors.surfaceContainerHigh
+    }
+    val valueColor = if (onHero) colors.onPrimaryContainer else {
+        if (highlight) colors.onPrimaryContainer else colors.onSurface
+    }
+    val labelColor = if (onHero) colors.onPrimaryContainer.copy(alpha = 0.78f) else {
+        colors.onSurfaceVariant
+    }
+    val iconColor = when {
+        onHero -> colors.onPrimaryContainer
+        highlight -> colors.primary
+        else -> colors.onSurfaceVariant
+    }
+
     Surface(
         modifier = modifier
             .weight(1f)
             .squishable(scaleDown = 0.96f),
         shape = MaterialTheme.shapes.medium,
-        color = if (highlight) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-        else MaterialTheme.colorScheme.surfaceContainerLowest
+        color = bgColor
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -276,8 +328,7 @@ fun RowScope.MetricTile(
                     Icon(
                         imageVector = it,
                         contentDescription = null,
-                        tint = if (highlight) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = iconColor,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -286,8 +337,7 @@ fun RowScope.MetricTile(
                     text = value,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (highlight) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
+                    color = valueColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -296,7 +346,7 @@ fun RowScope.MetricTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = labelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -305,16 +355,26 @@ fun RowScope.MetricTile(
 }
 
 /**
- * Capsule status chip (e.g. "Auto", "Stock Themed", "ZRAM 50%").
+ * Capsule status chip (e.g. "Onyx Edition", "AOSP 17", "Restart").
  */
 @Composable
 fun StatusChip(
     label: String,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    onHero: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
     val haptic = rememberHaptic()
+    val colors = MaterialTheme.colorScheme
+    val bgColor = if (onHero) {
+        if (onClick != null) colors.onPrimaryContainer.copy(alpha = 0.16f)
+        else colors.onPrimaryContainer.copy(alpha = 0.11f)
+    } else {
+        colors.secondaryContainer.copy(alpha = 0.8f)
+    }
+    val fgColor = if (onHero) colors.onPrimaryContainer else colors.onSecondaryContainer
+
     Surface(
         onClick = {
             onClick?.let {
@@ -324,7 +384,7 @@ fun StatusChip(
         },
         enabled = onClick != null,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f),
+        color = bgColor,
         modifier = modifier.squishable(enabled = onClick != null, scaleDown = 0.95f)
     ) {
         Row(
@@ -335,7 +395,7 @@ fun StatusChip(
                 Icon(
                     imageVector = it,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = fgColor,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -344,15 +404,14 @@ fun StatusChip(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = fgColor
             )
         }
     }
 }
 
 /**
- * 2x2 Quick Toggle Tile (seen in ZeroEngine "While playing" section).
- * When checked, inverts to high-contrast surface.
+ * 2x2 Quick Toggle Tile styled with dynamic Monet primaryContainer / primary tokens.
  */
 @Composable
 fun QuickToggleTile(
@@ -368,19 +427,29 @@ fun QuickToggleTile(
     val colors = MaterialTheme.colorScheme
 
     val containerColor by animateColorAsState(
-        if (checked && enabled) colors.onSurface
-        else colors.surfaceContainer,
+        if (checked && enabled) colors.primaryContainer
+        else colors.surfaceBright,
         label = "quick_toggle_container"
     )
     val contentColor by animateColorAsState(
-        if (checked && enabled) colors.surface
+        if (checked && enabled) colors.onPrimaryContainer
         else colors.onSurface,
         label = "quick_toggle_content"
     )
     val subtextColor by animateColorAsState(
-        if (checked && enabled) colors.surface.copy(alpha = 0.75f)
+        if (checked && enabled) colors.onPrimaryContainer.copy(alpha = 0.78f)
         else colors.onSurfaceVariant,
         label = "quick_toggle_subtext"
+    )
+    val badgeBg by animateColorAsState(
+        if (checked && enabled) colors.primary
+        else colors.secondaryContainer.copy(alpha = 0.75f),
+        label = "quick_toggle_badge_bg"
+    )
+    val badgeFg by animateColorAsState(
+        if (checked && enabled) colors.onPrimary
+        else colors.onSecondaryContainer,
+        label = "quick_toggle_badge_fg"
     )
 
     Surface(
@@ -391,11 +460,13 @@ fun QuickToggleTile(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .height(108.dp)
+            .height(112.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .squishable(enabled, scaleDown = 0.94f),
         shape = MaterialTheme.shapes.large,
-        color = containerColor
+        color = containerColor,
+        border = if (checked && enabled) BorderStroke(1.5.dp, colors.primary.copy(alpha = 0.5f))
+        else null
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -404,32 +475,38 @@ fun QuickToggleTile(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (checked) colors.surface.copy(alpha = 0.2f)
-                    else colors.surfaceContainerHighest,
-                    modifier = Modifier.size(36.dp)
+                    color = badgeBg,
+                    modifier = Modifier.size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = contentColor,
+                            tint = badgeFg,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-                Text(
-                    text = stringResource(
-                        if (checked) R.string.notification_dots_desc_on
-                        else R.string.notification_dots_desc_off
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = subtextColor
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (checked && enabled) colors.primary.copy(alpha = 0.18f)
+                    else colors.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (checked) R.string.notification_dots_desc_on
+                            else R.string.notification_dots_desc_off
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (checked && enabled) colors.primary else colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
             }
 
             Column {
@@ -469,8 +546,8 @@ fun SettingSwitch(
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (checked && enabled) colors.primaryContainer.copy(alpha = 0.45f)
-        else colors.surfaceContainerHighest.copy(alpha = 0.5f),
+        if (checked && enabled) colors.primaryContainer.copy(alpha = 0.55f)
+        else colors.surfaceContainerHigh.copy(alpha = 0.7f),
         label = "switch_container"
     )
     val toggle = { value: Boolean ->
@@ -495,15 +572,15 @@ fun SettingSwitch(
             icon?.let {
                 Surface(
                     shape = CircleShape,
-                    color = if (checked) colors.primary.copy(alpha = 0.15f)
-                    else colors.surfaceContainerLowest,
+                    color = if (checked && enabled) colors.primary.copy(alpha = 0.18f)
+                    else colors.secondaryContainer.copy(alpha = 0.55f),
                     modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = it,
                             contentDescription = null,
-                            tint = if (checked) colors.primary else colors.onSurfaceVariant,
+                            tint = if (checked && enabled) colors.primary else colors.onSecondaryContainer,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -568,7 +645,7 @@ fun SettingSlider(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -632,8 +709,7 @@ data class ChoiceItem<T>(
 )
 
 /**
- * Single-select radio card pattern matching KProfiles & Thermal Profiles in ZeroEngine.
- * Selected item inverts to high-contrast surface with border outline and checkmark.
+ * Single-select radio card pattern with dynamic Monet primaryContainer highlight.
  */
 @Composable
 fun <T> ChoiceList(
@@ -655,17 +731,17 @@ fun <T> ChoiceList(
             val colors = MaterialTheme.colorScheme
 
             val containerColor by animateColorAsState(
-                if (isSelected) colors.onSurface
-                else colors.surfaceContainerHighest.copy(alpha = 0.55f),
+                if (isSelected) colors.primaryContainer
+                else colors.surfaceContainerHigh.copy(alpha = 0.7f),
                 label = "choice_container"
             )
             val titleColor by animateColorAsState(
-                if (isSelected) colors.surface
+                if (isSelected) colors.onPrimaryContainer
                 else colors.onSurface,
                 label = "choice_title"
             )
             val subColor by animateColorAsState(
-                if (isSelected) colors.surface.copy(alpha = 0.75f)
+                if (isSelected) colors.onPrimaryContainer.copy(alpha = 0.8f)
                 else colors.onSurfaceVariant,
                 label = "choice_sub"
             )
@@ -683,7 +759,7 @@ fun <T> ChoiceList(
                     .squishable(enabled, scaleDown = 0.96f),
                 shape = if (isSelected) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
                 color = containerColor,
-                border = if (isSelected) BorderStroke(2.dp, colors.primary) else null
+                border = if (isSelected) BorderStroke(1.5.dp, colors.primary) else null
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -695,15 +771,15 @@ fun <T> ChoiceList(
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isSelected) colors.surface.copy(alpha = 0.2f)
-                                    else colors.surfaceContainerLowest
+                                    if (isSelected) colors.primary
+                                    else colors.secondaryContainer.copy(alpha = 0.65f)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = it,
                                 contentDescription = null,
-                                tint = titleColor,
+                                tint = if (isSelected) colors.onPrimary else colors.onSecondaryContainer,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -731,7 +807,7 @@ fun <T> ChoiceList(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
                             tint = colors.primary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -741,7 +817,124 @@ fun <T> ChoiceList(
 }
 
 /**
- * Navigation row for moving into sub-screens, squishable with chevron.
+ * Compact 2-column Monet choice grid for selecting visual effects / styles without long scrolling.
+ */
+@Composable
+fun <T> CompactChoiceGrid(
+    choices: List<ChoiceItem<T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val haptic = rememberHaptic()
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        choices.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { choice ->
+                    val isSelected = choice.value == selected
+                    val bg by animateColorAsState(
+                        if (isSelected) colors.primaryContainer
+                        else colors.surfaceContainerHigh.copy(alpha = 0.7f),
+                        label = "grid_choice_bg"
+                    )
+                    val titleColor by animateColorAsState(
+                        if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                        label = "grid_choice_fg"
+                    )
+                    Surface(
+                        onClick = {
+                            if (!isSelected) {
+                                haptic(Haptic.CLICK)
+                                onSelect(choice.value)
+                            }
+                        },
+                        enabled = enabled,
+                        modifier = Modifier
+                            .weight(1f)
+                            .squishable(enabled, scaleDown = 0.95f),
+                        shape = MaterialTheme.shapes.large,
+                        color = bg,
+                        border = if (isSelected) BorderStroke(1.5.dp, colors.primary) else null
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                choice.icon?.let { icon ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) colors.primary
+                                                else colors.secondaryContainer.copy(alpha = 0.7f)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (isSelected) colors.onPrimary
+                                            else colors.onSecondaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = choice.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = titleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (!choice.summary.isNullOrEmpty()) {
+                                Text(
+                                    text = choice.summary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) colors.onPrimaryContainer.copy(alpha = 0.8f)
+                                    else colors.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Navigation row for moving into sub-screens, squishable with Monet tinted icon & badge.
  */
 @Composable
 fun NavRow(
@@ -753,6 +946,7 @@ fun NavRow(
     badgeText: String? = null
 ) {
     val haptic = rememberHaptic()
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = {
             haptic(Haptic.CLICK)
@@ -762,7 +956,7 @@ fun NavRow(
             .fillMaxWidth()
             .squishable(scaleDown = 0.96f),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+        color = colors.surfaceContainerHigh.copy(alpha = 0.7f)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -770,43 +964,42 @@ fun NavRow(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = colors.secondaryContainer.copy(alpha = 0.85f),
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
+                        tint = colors.onSecondaryContainer,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                // The badge sits next to the title so the summary keeps the full width.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colors.onSurface,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     badgeText?.let {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            color = colors.primaryContainer
                         ) {
                             Text(
                                 text = it,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = colors.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -816,7 +1009,7 @@ fun NavRow(
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
             }
@@ -824,7 +1017,7 @@ fun NavRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -832,7 +1025,7 @@ fun NavRow(
 }
 
 /**
- * Screen Scaffold with Edge-to-edge support and top navigation bar.
+ * Screen Scaffold with Edge-to-edge support and Monet surfaceContainer canvas.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -863,14 +1056,14 @@ fun ScreenScaffold(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = Color.Transparent
                 )
             )
         },
         bottomBar = {
             floatingBottomDock?.invoke()
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) { innerPadding ->
         Column(
             modifier = Modifier

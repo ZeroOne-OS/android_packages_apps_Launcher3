@@ -150,6 +150,7 @@ import com.android.launcher3.util.EdgeEffectCompat;
 import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.IntSet;
+import com.android.launcher3.util.PageTransitionEffect;
 import com.android.launcher3.util.IntSparseArrayMap;
 import com.android.launcher3.util.LauncherBindableItemsContainer;
 import com.android.launcher3.util.MSDLPlayerWrapper;
@@ -280,6 +281,15 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     public boolean mHasOnLayoutBeenCalled = false;
 
     private boolean mWorkspaceFadeInAdjacentScreens;
+    private String mPageTransitionEffect = PageTransitionEffect.DEFAULT;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener
+            mPageTransitionPrefListener = (prefs, key) -> {
+        if (LauncherPrefs.PAGE_TRANSITION_EFFECT.getSharedPrefKey().equals(key)) {
+            mPageTransitionEffect = PageTransitionEffect.get(getContext());
+            resetPageTransitionTransforms();
+            updatePageScrollValues();
+        }
+    };
 
     final WallpaperOffsetInterpolator mWallpaperOffset;
     private boolean mUnlockWallpaperFromDefaultPageOnLayout;
@@ -1510,6 +1520,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         for (int i = 0; i < count; i++) {
             mOverlayCallbacks.get(i).onOverlayScrollChanged(mOverlayProgress);
         }
+        if (getChildCount() > 0 && !workspaceInModalState() && !mIsSwitchingState) {
+            View firstPage = getChildAt(0);
+            if (firstPage != null) {
+                PageTransitionEffect.applyOverlay(
+                        firstPage, mOverlayProgress, mPageTransitionEffect);
+            }
+        }
     }
 
     /**
@@ -1607,19 +1624,41 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
     }
 
+    private void resetPageTransitionTransforms() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child != null) {
+                PageTransitionEffect.reset(child);
+            }
+        }
+    }
+
     private void updatePageScrollValues() {
         int screenCenter = getScrollX() + getMeasuredWidth() / 2;
+        boolean allowTransition = PageTransitionEffect.isCustom(mPageTransitionEffect)
+                && !workspaceInModalState()
+                && !mIsSwitchingState
+                && !mDragController.isDragging()
+                && Float.compare(mOverlayProgress, 0f) == 0;
         for (int i = 0; i < getChildCount(); i++) {
             CellLayout child = (CellLayout) getChildAt(i);
             if (child != null) {
                 float scrollProgress = getScrollProgress(screenCenter, child, i);
                 child.setScrollProgress(scrollProgress);
+                if (allowTransition) {
+                    PageTransitionEffect.apply(child, scrollProgress, mPageTransitionEffect);
+                } else {
+                    PageTransitionEffect.reset(child);
+                }
             }
         }
     }
 
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mPageTransitionEffect = PageTransitionEffect.get(getContext());
+        LauncherPrefs.getPrefs(getContext())
+                .registerOnSharedPreferenceChangeListener(mPageTransitionPrefListener);
         mWallpaperOffset.setWindowToken(getWindowToken());
         computeScroll();
         mLauncher.getStateManager().addStateListener(mAccessibilityDropListener);
@@ -1628,6 +1667,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        LauncherPrefs.getPrefs(getContext())
+                .unregisterOnSharedPreferenceChangeListener(mPageTransitionPrefListener);
         mWallpaperOffset.setWindowToken(null);
         mWallpaperOffset.destroy();
         mLauncher.getStateManager().removeStateListener(mAccessibilityDropListener);

@@ -150,6 +150,26 @@
     <string name="zl_home_folder_blur_intensity">Folder blur intensity</string>
     <string name="zl_home_folder_blur_intensity_summary">Adjust blur strength for Glass and iOS 18 open folders</string>
 
+    <!-- Page transition effects -->
+    <string name="zl_home_page_transition">Swipe transition effect</string>
+    <string name="zl_home_page_transition_summary">Animation style when swiping across home pages or into the feed</string>
+    <string name="zl_page_effect_default">Default</string>
+    <string name="zl_page_effect_default_summary">Clean flat slide</string>
+    <string name="zl_page_effect_depth">Depth</string>
+    <string name="zl_page_effect_depth_summary">Smooth layered depth glide</string>
+    <string name="zl_page_effect_cube_out">Cube Out</string>
+    <string name="zl_page_effect_cube_out_summary">3D exterior cube turn</string>
+    <string name="zl_page_effect_cube_in">Cube In</string>
+    <string name="zl_page_effect_cube_in_summary">3D concave room turn</string>
+    <string name="zl_page_effect_stack">Card Stack</string>
+    <string name="zl_page_effect_stack_summary">Layered deck overlap</string>
+    <string name="zl_page_effect_zoom">Zoom</string>
+    <string name="zl_page_effect_zoom_summary">Soft zoom-out &amp; fade</string>
+    <string name="zl_page_effect_accordion">Accordion</string>
+    <string name="zl_page_effect_accordion_summary">Horizontal edge fold</string>
+    <string name="zl_page_effect_windmill">Windmill</string>
+    <string name="zl_page_effect_windmill_summary">Playful bottom-pivot arc</string>
+
     <string-array name="zl_home_folder_style_entries" translatable="false">
         <item>@string/zl_home_folder_style_default</item>
         <item>@string/zl_home_folder_style_glass</item>

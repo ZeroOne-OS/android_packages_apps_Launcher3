@@ -93,7 +93,7 @@ class ZeroSettingsActivity : ComponentActivity() {
             ZeroLauncherTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surface
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     ZeroSettingsApp(
                         initialScreen = initialScreen,
