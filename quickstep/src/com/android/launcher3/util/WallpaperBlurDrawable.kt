@@ -257,8 +257,10 @@ class BlurredWallpaper private constructor(
             val overflowX = max(0f, crop.width() * screenScale - displaySize.x)
             val overflowY = max(0f, crop.height() * screenScale - displaySize.y)
 
-            // Downscale so that the blur radius, in wallpaper pixels, becomes SMALL_BLUR_RADIUS
-            val radiusInWallpaper = radiusPx / screenScale
+            // SurfaceFlinger's blur (Kawase passes) looks like a gaussian of about half its radius;
+            // three box passes of radius r come to about r, so aim the box radius at half of it.
+            // Downscale so that, in wallpaper pixels, it becomes SMALL_BLUR_RADIUS.
+            val radiusInWallpaper = radiusPx / screenScale / 2f
             val downscale = max(1f, radiusInWallpaper / SMALL_BLUR_RADIUS)
             val smallW = max(1, (fullW / downscale).roundToInt())
             val smallH = max(1, (fullH / downscale).roundToInt())
