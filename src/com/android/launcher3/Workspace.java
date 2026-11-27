@@ -563,6 +563,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
     }
 
+    /** Drives the wallpaper scroll; things drawn to match the wallpaper follow its offset. */
+    public WallpaperOffsetInterpolator getWallpaperOffset() {
+        return mWallpaperOffset;
+    }
+
     public float getWallpaperOffsetForCenterPage() {
         return getWallpaperOffsetForPage(getPageNearestToCenterOfScreen());
     }

@@ -40,6 +40,8 @@ import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE
 import com.android.launcher3.views.ActivityContext
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -72,6 +74,13 @@ constructor(
     private val workspaceBlurRenderNode = RenderNode("workspaceBlur")
     private val workspaceBlurRenderNodeOutline = Outline()
     private val bounds = Rect()
+    // The dock and search pills this helper gave a background, so a wallpaper change can give
+    // them the background that fits it (blurred static wallpaper, or the cross-window blur)
+    private data class DockPill(val style: String, val cornerRadiusPx: Float)
+    private val dockPills = WeakHashMap<View, DockPill>()
+    private var wallpaperCallbacksRegistered = false
+    private var offsetListenerRegistered = false
+
     private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
         if (!isFolderBlurEnabled()) null
         else
@@ -292,8 +301,25 @@ constructor(
     }
 
     override fun applyDockPillBackground(view: View, style: String, cornerRadiusPx: Float) {
+        dockPills[view] = DockPill(style, cornerRadiusPx)
         val targetRadius = scaledDockBlurRadius(style)
         val blurEnabled = isDockBlurEnabled(style)
+        if (blurEnabled && BlurredWallpaper.isStatic(context)) {
+            // Behind the dock there is only the wallpaper: draw it blurred here, so the launcher
+            // window keeps no blur region for SurfaceFlinger to compose on the GPU every frame.
+            registerWallpaperCallbacks()
+            val blurDrawable = WallpaperBlurDrawable(view, targetRadius, ::wallpaperOffset)
+                .apply { setCornerRadius(cornerRadiusPx) }
+            val surface = DockStyle.createSurfaceDrawable(
+                context = view.context,
+                style = style,
+                cornerRadiusPx = cornerRadiusPx,
+                blurEnabled = true,
+            )
+            view.background = LayerDrawable(arrayOf(blurDrawable, surface))
+            view.invalidate()
+            return
+        }
         val viewRoot = if (blurEnabled) {
             view.viewRootImpl ?: activityContext.dragLayer.viewRootImpl
         } else {
@@ -327,7 +353,13 @@ constructor(
     ) {
         val dockBlurEnabled = isDockBlurEnabled(style)
         val bg = view.background
+        val wantWallpaperBlur = dockBlurEnabled && BlurredWallpaper.isStatic(context)
         if (bg == null) {
+            applyDockPillBackground(view, style, cornerRadiusPx)
+        } else if (wantWallpaperBlur && extractWallpaperBlurLayer(bg) == null) {
+            applyDockPillBackground(view, style, cornerRadiusPx)
+        } else if (!wantWallpaperBlur && extractWallpaperBlurLayer(bg) != null) {
+            // The wallpaper became live or unreadable, or blur was turned off
             applyDockPillBackground(view, style, cornerRadiusPx)
         } else if (dockBlurEnabled && !hasBlurLayer(bg)) {
             // View may have received fallback surface before ViewRootImpl was ready; upgrade now.
@@ -335,11 +367,18 @@ constructor(
                 applyDockPillBackground(view, style, cornerRadiusPx)
             }
         }
+        dockPills[view] = DockPill(style, cornerRadiusPx)
         val currentBg = view.background ?: return
         DockStyle.updateSurfaceCornerRadius(currentBg, cornerRadiusPx)
-        val blurDrawable = extractBlurLayer(currentBg) ?: return
         val clampedAlpha = effectiveAlpha.coerceIn(0f, 1f)
         val shouldShow = visible && dockBlurEnabled && clampedAlpha > 0.02f
+        extractWallpaperBlurLayer(currentBg)?.let {
+            // The pill view itself carries the fade; this only hides the layer.
+            it.setCornerRadius(cornerRadiusPx)
+            it.alpha = if (shouldShow) 255 else 0
+            return
+        }
+        val blurDrawable = extractBlurLayer(currentBg) ?: return
         val radius = if (shouldShow) {
             (scaledDockBlurRadius(style) * clampedAlpha).toInt()
         } else {
@@ -356,7 +395,47 @@ constructor(
     private fun scaledDockBlurRadius(style: String): Int =
         DockStyle.blurRadiusPx(context, style)
 
-    private fun hasBlurLayer(drawable: Drawable): Boolean = extractBlurLayer(drawable) != null
+    private fun hasBlurLayer(drawable: Drawable): Boolean =
+        extractBlurLayer(drawable) != null || extractWallpaperBlurLayer(drawable) != null
+
+    private fun extractWallpaperBlurLayer(drawable: Drawable): WallpaperBlurDrawable? {
+        if (drawable is LayerDrawable && drawable.numberOfLayers > 0) {
+            return drawable.getDrawable(0) as? WallpaperBlurDrawable
+        }
+        return null
+    }
+
+    /** The wallpaper x offset the launcher last sent; 0.5 before it has a workspace. */
+    private fun wallpaperOffset(): Float =
+        (activityContext as? Launcher)?.workspace?.wallpaperOffset?.appliedOffset ?: 0.5f
+
+    private fun registerWallpaperCallbacks() {
+        // Weakly held: the wallpaper callbacks outlive this activity-scoped helper
+        val self = WeakReference(this)
+        if (!wallpaperCallbacksRegistered) {
+            wallpaperCallbacksRegistered = true
+            BlurredWallpaper.addChangeCallback(context, Runnable {
+                self.get()?.reapplyDockPills()
+            })
+        }
+        if (!offsetListenerRegistered) {
+            val offset = (activityContext as? Launcher)?.workspace?.wallpaperOffset ?: return
+            offsetListenerRegistered = true
+            offset.setOnOffsetAppliedListener { self.get()?.invalidateWallpaperPills() }
+        }
+    }
+
+    private fun reapplyDockPills() {
+        dockPills.entries.toList().forEach { (view, pill) ->
+            applyDockPillBackground(view, pill.style, pill.cornerRadiusPx)
+        }
+    }
+
+    private fun invalidateWallpaperPills() {
+        dockPills.keys.toList().forEach { view ->
+            view.background?.let { extractWallpaperBlurLayer(it)?.invalidateSelf() }
+        }
+    }
 
     private fun extractBlurLayer(drawable: Drawable): BackgroundBlurDrawable? {
         if (drawable is LayerDrawable && drawable.numberOfLayers > 0) {

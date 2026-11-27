@@ -2,6 +2,7 @@ package com.android.launcher3.util;
 
 import static android.content.Intent.ACTION_WALLPAPER_CHANGED;
 
+import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 import static com.android.launcher3.util.SimpleBroadcastReceiver.actionsFilter;
 
@@ -263,12 +264,29 @@ public class WallpaperOffsetInterpolator implements
     private static final int MSG_SET_NUM_PARALLAX = 4;
     private static final int MSG_JUMP_TO_FINAL = 5;
 
+    /**
+     * The wallpaper x offset last sent to WindowManager, which places the wallpaper by it: things
+     * drawn to match the wallpaper (the dock's blurred wallpaper) follow it.
+     */
+    @AnyThread
+    public float getAppliedOffset() {
+        return ((OffsetHandler) mHandler).mAppliedOffset;
+    }
+
+    /** Runs {@code listener} on the main thread whenever {@link #getAppliedOffset} changes. */
+    public void setOnOffsetAppliedListener(Runnable listener) {
+        ((OffsetHandler) mHandler).mAppliedListener = listener;
+    }
+
     private static class OffsetHandler extends Handler {
 
         private final Interpolator mInterpolator;
         private final WallpaperManager mWM;
 
         private float mCurrentOffset = 0.5f; // to force an initial update
+        // The x offset last handed to WindowManager, and who to tell when it changes
+        private volatile float mAppliedOffset = 0.5f;
+        private volatile Runnable mAppliedListener;
         private boolean mAnimating;
         private long mAnimationStartTime;
         private float mAnimationStartOffset;
@@ -345,6 +363,11 @@ public class WallpaperOffsetInterpolator implements
         private void setOffsetSafely(IBinder token) {
             try {
                 mWM.setWallpaperOffsets(token, mCurrentOffset, 0.5f);
+                mAppliedOffset = mCurrentOffset;
+                Runnable listener = mAppliedListener;
+                if (listener != null) {
+                    MAIN_EXECUTOR.execute(listener);
+                }
             } catch (IllegalArgumentException e) {
                 Log.e(TAG, "Error updating wallpaper offset: " + e);
             }
