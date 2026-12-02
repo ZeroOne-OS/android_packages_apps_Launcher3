@@ -16,11 +16,16 @@
 
 package com.android.launcher3.util
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.Shader
@@ -78,6 +83,13 @@ constructor(
     // them the background that fits it (blurred static wallpaper, or the cross-window blur)
     private data class DockPill(val style: String, val cornerRadiusPx: Float)
     private val dockPills = WeakHashMap<View, DockPill>()
+    private val closedFolderViews = WeakHashMap<View, Unit>()
+    private val closedFolderBlurPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val closedFolderShaderMatrix = Matrix()
+    private val closedFolderRect = RectF()
+    private val closedFolderLocation = IntArray(2)
+    private var closedFolderShaderBitmap: Bitmap? = null
+    private val closedFolderRedraw = Runnable { invalidateClosedFolders() }
     private var wallpaperCallbacksRegistered = false
     private var offsetListenerRegistered = false
 
@@ -425,15 +437,63 @@ constructor(
         }
     }
 
+    override fun drawClosedFolderWallpaperBlur(
+        canvas: Canvas,
+        host: View,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        cornerRadiusPx: Float,
+    ): Boolean {
+        if (!host.isAttachedToWindow || !isFolderBlurEnabled() || !BlurredWallpaper.isStatic(context)) {
+            return false
+        }
+        val radius = effectiveFolderBlurRadius().toInt()
+        if (radius <= 0) {
+            return false
+        }
+        closedFolderViews[host] = Unit
+        registerWallpaperCallbacks()
+        val blurred = BlurredWallpaper.get(context, radius, closedFolderRedraw) ?: return false
+        if (closedFolderShaderBitmap !== blurred.bitmap) {
+            closedFolderShaderBitmap = blurred.bitmap
+            closedFolderBlurPaint.shader = BitmapShader(
+                blurred.bitmap,
+                Shader.TileMode.CLAMP,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        host.getLocationOnScreen(closedFolderLocation)
+        val scale = blurred.downscale * blurred.screenScale
+        closedFolderShaderMatrix.setScale(scale, scale)
+        closedFolderShaderMatrix.postTranslate(
+            blurred.screenLeft(wallpaperOffset()) - closedFolderLocation[0],
+            blurred.screenTop() - closedFolderLocation[1],
+        )
+        closedFolderBlurPaint.shader?.setLocalMatrix(closedFolderShaderMatrix)
+        closedFolderRect.set(left, top, right, bottom)
+        canvas.drawRoundRect(closedFolderRect, cornerRadiusPx, cornerRadiusPx, closedFolderBlurPaint)
+        return true
+    }
+
     private fun reapplyDockPills() {
         dockPills.entries.toList().forEach { (view, pill) ->
             applyDockPillBackground(view, pill.style, pill.cornerRadiusPx)
         }
+        invalidateClosedFolders()
     }
 
     private fun invalidateWallpaperPills() {
         dockPills.keys.toList().forEach { view ->
             view.background?.let { extractWallpaperBlurLayer(it)?.invalidateSelf() }
+        }
+        invalidateClosedFolders()
+    }
+
+    private fun invalidateClosedFolders() {
+        closedFolderViews.keys.toList().forEach { view ->
+            view.invalidate()
         }
     }
 

@@ -254,6 +254,7 @@
     <string name="action_customize_folder">Customize</string>
 
     <string name="folder_style_picker_title">Folder Style</string>
+    <string name="folder_style_hyperos">HyperOS</string>
     <string name="folder_style_quadrant">Quadrant</string>
     <string name="folder_style_grid">Grid</string>
     <string name="folder_style_circle">Circle</string>

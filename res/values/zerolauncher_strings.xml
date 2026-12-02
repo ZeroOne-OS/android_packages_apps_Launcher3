@@ -140,15 +140,17 @@
 
     <string name="zl_home_folder">Folder</string>
     <string name="zl_home_folder_style">Folder style</string>
-    <string name="zl_home_folder_style_summary">Choose between the stock folder, Liquid Glass, or iOS 18 frosted blur</string>
+    <string name="zl_home_folder_style_summary">Choose between stock, Liquid Glass, iOS 18 frosted blur, or HyperOS folders</string>
     <string name="zl_home_folder_style_default">Default</string>
     <string name="zl_home_folder_style_default_summary">Stock solid theme surface for folders</string>
     <string name="zl_home_folder_style_glass">Glass</string>
     <string name="zl_home_folder_style_glass_summary">Translucent Monet-tinted glass folders with clear live blur and rim</string>
     <string name="zl_home_folder_style_blur">Blur (iOS 18)</string>
     <string name="zl_home_folder_style_blur_summary">Translucent Monet-tinted folders with soft frosted live blur</string>
+    <string name="zl_home_folder_style_hyperos">HyperOS</string>
+    <string name="zl_home_folder_style_hyperos_summary">Smoked frosted rounded-square folders with 3 direct-launch icons &amp; mini 2x2 cluster when enlarged</string>
     <string name="zl_home_folder_blur_intensity">Folder blur intensity</string>
-    <string name="zl_home_folder_blur_intensity_summary">Adjust blur strength for Glass and iOS 18 open folders</string>
+    <string name="zl_home_folder_blur_intensity_summary">Adjust blur strength for Glass, iOS 18, and HyperOS folders</string>
 
     <!-- Page transition effects -->
     <string name="zl_home_page_transition">Swipe transition effect</string>
@@ -192,11 +194,13 @@
         <item>@string/zl_home_folder_style_default</item>
         <item>@string/zl_home_folder_style_glass</item>
         <item>@string/zl_home_folder_style_blur</item>
+        <item>@string/zl_home_folder_style_hyperos</item>
     </string-array>
     <string-array name="zl_home_folder_style_values" translatable="false">
         <item>default</item>
         <item>glass</item>
         <item>blur</item>
+        <item>hyperos</item>
     </string-array>
 
     <!-- Icons and theming settings -->

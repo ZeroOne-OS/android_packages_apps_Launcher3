@@ -127,15 +127,26 @@
     <string name="zl_home_dock_blur_intensity_summary">Atur tingkat blur untuk gaya Glass dan Blur (iOS 18) pada dok &amp; pil penelusuran</string>
     <string name="zl_home_folder">Folder</string>
     <string name="zl_home_folder_style">Gaya folder</string>
-    <string name="zl_home_folder_style_summary">Pilih antara folder standar, Glass, atau blur buram iOS 18</string>
+    <string name="zl_home_folder_style_summary">Pilih antara folder standar, Glass, blur buram iOS 18, atau HyperOS</string>
     <string name="zl_home_folder_style_default">Default</string>
     <string name="zl_home_folder_style_default_summary">Latar folder tema bawaan standar</string>
     <string name="zl_home_folder_style_glass">Glass</string>
     <string name="zl_home_folder_style_glass_summary">Folder kaca transparan adaptif Monet dengan live blur bening &amp; bingkai tipis</string>
     <string name="zl_home_folder_style_blur">Blur (iOS 18)</string>
     <string name="zl_home_folder_style_blur_summary">Folder buram transparan adaptif Monet dengan live blur lembut</string>
+    <string name="zl_home_folder_style_hyperos">HyperOS</string>
+    <string name="zl_home_folder_style_hyperos_summary">Folder kotak membulat buram ala HyperOS dengan 3 ikon buka langsung &amp; kluster mini 2x2 saat diperbesar</string>
     <string name="zl_home_folder_blur_intensity">Intensitas blur folder</string>
-    <string name="zl_home_folder_blur_intensity_summary">Atur tingkat blur untuk gaya Glass dan Blur (iOS 18) pada folder terbuka</string>
+    <string name="zl_home_folder_blur_intensity_summary">Atur tingkat blur untuk gaya Glass, iOS 18, dan HyperOS pada folder</string>
+    <string name="action_enlarge">Perbesar</string>
+    <string name="action_minimize">Perkecil</string>
+    <string name="action_customize_folder">Sesuaikan</string>
+    <string name="folder_style_picker_title">Gaya Folder</string>
+    <string name="folder_style_hyperos">HyperOS</string>
+    <string name="folder_style_quadrant">Kuadran</string>
+    <string name="folder_style_grid">Kisi</string>
+    <string name="folder_style_circle">Lingkaran</string>
+    <string name="folder_style_cover">Sampul</string>
 
     <!-- Page transition effects -->
     <string name="zl_home_page_transition">Efek animasi geser</string>

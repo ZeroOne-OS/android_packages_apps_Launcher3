@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Feed
 import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Block
@@ -295,6 +296,12 @@ fun HomeScreenSettingsScreen(
             title = stringResource(R.string.zl_home_folder_style_blur),
             summary = stringResource(R.string.zl_home_folder_style_blur_summary),
             icon = Icons.Rounded.BlurOn
+        ),
+        ChoiceItem(
+            value = FolderStyle.HYPER_OS,
+            title = stringResource(R.string.zl_home_folder_style_hyperos),
+            summary = stringResource(R.string.zl_home_folder_style_hyperos_summary),
+            icon = Icons.Rounded.GridView
         )
     )
 

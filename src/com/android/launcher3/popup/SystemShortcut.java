@@ -665,6 +665,9 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 if (itemInfo.spanX != 1 || itemInfo.spanY != 1) {
                     return null;
                 }
+                if (itemInfo.container != LauncherSettings.Favorites.CONTAINER_DESKTOP) {
+                    return null;
+                }
 
                 if (context instanceof Launcher) {
                     Launcher launcher = (Launcher) context;
@@ -674,36 +677,42 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                     int cellY = itemInfo.cellY;
 
                     CellLayout layout = workspace.getScreenWithId(screenId);
-                    if (layout != null) {
-                        boolean isVacant = false;
-
-                        int countX = layout.getCountX();
-                        int countY = layout.getCountY();
-
-                        if (cellX + 1 < countX && cellY + 1 < countY) {
-                            boolean right = layout.isRegionVacant(cellX + 1, cellY, 1, 1);
-                            boolean bottom = layout.isRegionVacant(cellX, cellY + 1, 1, 1);
-                            boolean diag = layout.isRegionVacant(cellX + 1, cellY + 1, 1, 1);
-
-                            Log.d(TAG, "Checking Enlarge for " + itemInfo.title + " at (" + cellX + "," + cellY + ")" +
-                                    " right=" + right + " bottom=" + bottom + " diag=" + diag);
-
-                            if (right && bottom && diag) {
-                                isVacant = true;
-                            }
-                        } else {
-                            Log.d(TAG, "Checking Enlarge for " + itemInfo.title + " at (" + cellX + "," + cellY + ")" +
-                                    " failed boundary check: " + (cellX+1) + "<" + countX + " && " + (cellY+1) + "<" + countY);
-                        }
-
-                        if (!isVacant) {
-                            return null;
-                        }
+                    if (layout == null || !canEnlargeAtAnyAnchor(layout, cellX, cellY)) {
+                        return null;
                     }
                 }
 
                 return new EnlargeIcon<>(context, itemInfo, originalView);
             };
+
+    private static boolean canEnlargeAtAnyAnchor(CellLayout layout, int cellX, int cellY) {
+        return canEnlargeAtAnchor(layout, cellX, cellY, cellX, cellY)
+                || canEnlargeAtAnchor(layout, cellX, cellY, cellX - 1, cellY)
+                || canEnlargeAtAnchor(layout, cellX, cellY, cellX, cellY - 1)
+                || canEnlargeAtAnchor(layout, cellX, cellY, cellX - 1, cellY - 1);
+    }
+
+    private static boolean canEnlargeAtAnchor(
+            CellLayout layout, int selfX, int selfY, int anchorX, int anchorY) {
+        if (anchorX < 0 || anchorY < 0
+                || anchorX + 2 > layout.getCountX()
+                || anchorY + 2 > layout.getCountY()) {
+            return false;
+        }
+        for (int dx = 0; dx < 2; dx++) {
+            for (int dy = 0; dy < 2; dy++) {
+                int x = anchorX + dx;
+                int y = anchorY + dy;
+                if (x == selfX && y == selfY) {
+                    continue;
+                }
+                if (!layout.isRegionVacant(x, y, 1, 1)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 
     public static class EnlargeIcon<T extends ActivityContext> extends SystemShortcut<T> {
 
@@ -738,11 +747,15 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             int newY = mItemInfo.cellY;
 
             if (layout.isRegionVacant(mItemInfo.cellX, mItemInfo.cellY, 2, 2)) {
-            } else if (layout.isRegionVacant(mItemInfo.cellX - 1, mItemInfo.cellY, 2, 2)) {
+                // Keep top-left anchor.
+            } else if (mItemInfo.cellX > 0
+                    && layout.isRegionVacant(mItemInfo.cellX - 1, mItemInfo.cellY, 2, 2)) {
                 newX = mItemInfo.cellX - 1;
-            } else if (layout.isRegionVacant(mItemInfo.cellX, mItemInfo.cellY - 1, 2, 2)) {
+            } else if (mItemInfo.cellY > 0
+                    && layout.isRegionVacant(mItemInfo.cellX, mItemInfo.cellY - 1, 2, 2)) {
                 newY = mItemInfo.cellY - 1;
-            } else if (layout.isRegionVacant(mItemInfo.cellX - 1, mItemInfo.cellY - 1, 2, 2)) {
+            } else if (mItemInfo.cellX > 0 && mItemInfo.cellY > 0
+                    && layout.isRegionVacant(mItemInfo.cellX - 1, mItemInfo.cellY - 1, 2, 2)) {
                 newX = mItemInfo.cellX - 1;
                 newY = mItemInfo.cellY - 1;
             }
@@ -757,7 +770,11 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             mItemInfo.spanY = 2;
 
             layout.markCellsAsOccupiedForView(workspaceView);
-            workspaceView.requestLayout();
+            if (workspaceView instanceof FolderIcon) {
+                ((FolderIcon) workspaceView).invalidatePreviewDrawingParams();
+            } else {
+                workspaceView.requestLayout();
+            }
             mTarget.getModelWriter().updateItemInDatabase(mItemInfo);
             AbstractFloatingView.closeAllOpenViews(mTarget);
         }
@@ -809,7 +826,11 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             mItemInfo.spanY = 1;
 
             layout.markCellsAsOccupiedForView(workspaceView);
-            workspaceView.requestLayout();
+            if (workspaceView instanceof FolderIcon) {
+                ((FolderIcon) workspaceView).invalidatePreviewDrawingParams();
+            } else {
+                workspaceView.requestLayout();
+            }
             mTarget.getModelWriter().updateItemInDatabase(mItemInfo);
             AbstractFloatingView.closeAllOpenViews(mTarget);
         }

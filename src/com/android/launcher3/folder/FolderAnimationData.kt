@@ -74,9 +74,19 @@ data class FolderAnimationData(
                     folderIconWorkspacePosition,
                 )
             val scaledFolderRadius: Int = previewBackground.scaledRadius
-            val baseIconSize: Float = getBubbleTextView(itemsInPreview[0]).iconSize.toFloat()
+            val baseIconSize: Float =
+                if (itemsInPreview.isNotEmpty()) {
+                    getBubbleTextView(itemsInPreview[0]).iconSize.toFloat()
+                } else {
+                    mActivityContext.deviceProfile.folderProfile.childIconSizePx.toFloat()
+                }
             val initialFolderSize = (scaledFolderRadius * 2) * scaleRelativeToDragLayer
-            val initialFolderScale = previewSize / baseIconSize * scaleRelativeToDragLayer
+            val initialFolderScale =
+                if (baseIconSize > 0f && previewSize > 0f) {
+                    (previewSize / baseIconSize * scaleRelativeToDragLayer).coerceIn(0.25f, 1.0f)
+                } else {
+                    scaleRelativeToDragLayer
+                }
 
             // Get offsets for Previews and Content
             val initialPreviewItemOffsetX =

@@ -54,6 +54,7 @@ import com.android.launcher3.celllayout.DelegatedCellDrawing;
 import com.android.launcher3.graphics.PathWrapper;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.util.BlurBackgroundHelper;
 import com.android.launcher3.util.DockStyle;
 import com.android.launcher3.util.FolderStyle;
 import com.android.launcher3.views.ActivityContext;
@@ -100,9 +101,17 @@ public class PreviewBackground extends DelegatedCellDrawing {
     // should not occlude the icon
     public boolean isClipping = true;
 
+    /** Corner radius as a fraction of full preview box size for HyperOS rounded-square folders. */
+    public static final float HYPEROS_CORNER_RADIUS_RATIO = 0.20f;
+    /** Matching ShapeDelegate.RoundedSquare ratio (fraction of half-size = 2 * 0.20). */
+    public static final float HYPEROS_SHAPE_RADIUS_RATIO = 0.40f;
+
     private int mFolderStyle = LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT;
+    private boolean mIsHyperOsLayout;
+    private boolean mIsHyperOsStyle;
     private boolean mIsGlassSurface;
     private boolean mIsLightGlassSurface;
+    private BlurBackgroundHelper mBlurBackgroundHelper;
 
     // Drawing / animation configurations
     @VisibleForTesting protected static final float ACCEPT_SCALE_FACTOR = 1.20f;
@@ -177,6 +186,18 @@ public class PreviewBackground extends DelegatedCellDrawing {
                       int availableSpaceX, int topPadding) {
         mInvalidateDelegate = invalidateDelegate;
 
+        mBlurBackgroundHelper = (activity != null && activity.getActivityComponent() != null)
+                ? activity.getActivityComponent().getBlurBackgroundHelper()
+                : null;
+        mIsHyperOsStyle = FolderStyle.isHyperOs(context);
+        if (invalidateDelegate instanceof FolderIcon) {
+            FolderIcon fi = (FolderIcon) invalidateDelegate;
+            mFolderStyle = fi.getFolderStyle();
+            mIsHyperOsLayout = fi.isHyperOsLayout();
+        } else {
+            mIsHyperOsLayout = mIsHyperOsStyle;
+        }
+
         TypedArray ta = context.getTheme().obtainStyledAttributes(R.styleable.FolderIconPreview);
         mStrokeColor = ta.getColor(R.styleable.FolderIconPreview_folderIconBorderColor, 0);
         mBgColor = ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0);
@@ -185,6 +206,12 @@ public class PreviewBackground extends DelegatedCellDrawing {
             mBgColor = FolderStyle.resolvePreviewFillColor(context);
             mIsGlassSurface = FolderStyle.isGlass(context);
             mIsLightGlassSurface = DockStyle.isLightWallpaper(context);
+        } else if (mIsHyperOsLayout) {
+            // Per-folder HyperOS layout selected while global style is Default:
+            // render HyperOS smoked frosted glass without forcing a global style change.
+            boolean lightWallpaper = DockStyle.isLightWallpaper(context);
+            mBgColor = lightWallpaper ? 0x66F4F6FA : 0x5E1A1C22;
+            mIsGlassSurface = false;
         } else {
             mIsGlassSurface = false;
         }
@@ -193,9 +220,6 @@ public class PreviewBackground extends DelegatedCellDrawing {
         previewSize = grid.getFolderProfile().getFolderIconSizePx();
 
         boolean isEnlarged = availableSpaceX > grid.getWorkspaceProfile().getIconSizePx() * 1.5;
-        boolean enlargedBySpaceCheck = isEnlarged;
-        boolean enlargedByInfoSpan = false;
-        boolean enlargedByLayoutParams = false;
         int infoSpanX = 0, infoSpanY = 0;
         int lpSpanX = 0, lpSpanY = 0;
 
@@ -206,7 +230,6 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 infoSpanY = fi.mInfo.spanY;
                 if (infoSpanX == 2 && infoSpanY == 2) {
                     isEnlarged = true;
-                    enlargedByInfoSpan = true;
                 }
             }
             if (!isEnlarged && fi.getLayoutParams() instanceof CellLayoutLayoutParams) {
@@ -215,13 +238,29 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 lpSpanY = lp.cellVSpan;
                 if (lpSpanX >= 2 && lpSpanY >= 2) {
                     isEnlarged = true;
-                    enlargedByLayoutParams = true;
                 }
             }
         }
 
         if (isEnlarged) {
-            int targetSize = (int) (availableSpaceX * 0.85f);
+            float widthFraction = mIsHyperOsLayout ? 0.91f : 0.85f;
+            int targetSize = (int) (availableSpaceX * widthFraction);
+            if (invalidateDelegate instanceof FolderIcon) {
+                FolderIcon fi = (FolderIcon) invalidateDelegate;
+                int availHeight = fi.getMeasuredHeight();
+                if (availHeight > 0) {
+                    int labelSpace = 0;
+                    if (fi.mFolderName != null && fi.mFolderName.shouldShowLabel()) {
+                        Paint.FontMetrics fm = fi.mFolderName.getPaint().getFontMetrics();
+                        int labelHeight = (int) Math.ceil(fm.bottom - fm.top);
+                        labelSpace = grid.getWorkspaceProfile().getIconDrawablePaddingPx()
+                                + labelHeight;
+                    }
+                    if (availHeight > labelSpace) {
+                        targetSize = Math.min(targetSize, availHeight - labelSpace);
+                    }
+                }
+            }
             if (targetSize > previewSize) {
                 previewSize = targetSize;
             }
@@ -247,15 +286,17 @@ public class PreviewBackground extends DelegatedCellDrawing {
                     Shader.TileMode.MIRROR);
         }
 
-        if (invalidateDelegate instanceof FolderIcon) {
-            mFolderStyle = ((FolderIcon) invalidateDelegate).getFolderStyle();
-        }
-
         invalidate();
+    }
+
+    public boolean isHyperOsRoundedSquare() {
+        return mIsHyperOsLayout || mIsHyperOsStyle;
     }
 
     public void updateFolderStyle(int style) {
         mFolderStyle = style;
+        mIsHyperOsLayout = style == LauncherSettings.Favorites.FOLDER_STYLE_HYPEROS
+                || (style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT && mIsHyperOsStyle);
         invalidate();
     }
 
@@ -314,12 +355,37 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(getBgColor());
 
-        if (mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
-            float radius = previewSize * 0.15f;
+        if (isHyperOsRoundedSquare()) {
             float size = previewSize * mScale;
-            float offset = (previewSize - size) / 2;
-            float left = getOffsetX() + offset;
-            float top = getOffsetY() + offset;
+            float radius = size * HYPEROS_CORNER_RADIUS_RATIO;
+            float left = getOffsetX();
+            float top = getOffsetY();
+            if (mBlurBackgroundHelper != null && mInvalidateDelegate != null
+                    && !drawingDelegated()) {
+                mBlurBackgroundHelper.drawClosedFolderWallpaperBlur(
+                        canvas, mInvalidateDelegate, left, top, left + size, top + size, radius);
+            }
+            canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
+            if (mIsGlassSurface) {
+                float inset = mStrokeWidth * 0.5f;
+                mPaint.setStyle(Paint.Style.STROKE);
+                mPaint.setStrokeWidth(mStrokeWidth);
+                mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
+                canvas.drawRoundRect(
+                        left + inset, top + inset,
+                        left + size - inset, top + size - inset,
+                        radius, radius, mPaint);
+            }
+        } else if (mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            float size = previewSize * mScale;
+            float radius = size * 0.15f;
+            float left = getOffsetX();
+            float top = getOffsetY();
+            if (mBlurBackgroundHelper != null && mInvalidateDelegate != null
+                    && !drawingDelegated() && FolderStyle.isStyled(mContext)) {
+                mBlurBackgroundHelper.drawClosedFolderWallpaperBlur(
+                        canvas, mInvalidateDelegate, left, top, left + size, top + size, radius);
+            }
             canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
             if (mIsGlassSurface) {
                 float inset = mStrokeWidth * 0.5f;
@@ -452,16 +518,34 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(color);
-        getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
+        if (isHyperOsRoundedSquare()) {
+            float size = previewSize * mScale;
+            float radius = size * HYPEROS_CORNER_RADIUS_RATIO;
+            float left = getOffsetX();
+            float top = getOffsetY();
+            canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
+        } else {
+            getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
+        }
 
         mScale = originalScale;
     }
 
     public PathWrapper getClipPath() {
         mPath.reset();
-        if (mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+        if (isHyperOsRoundedSquare()) {
             float size = previewSize * mScale * ICON_OVERLAP_FACTOR;
-            float radius = previewSize * 0.15f;
+            float radius = size * HYPEROS_CORNER_RADIUS_RATIO;
+            float offset = (previewSize - size) / 2;
+            float left = basePreviewOffsetX + offset;
+            float top = basePreviewOffsetY + offset;
+            mPath.getPath().addRoundRect(
+                    left, top, left + size, top + size, radius, radius, Path.Direction.CW);
+            mPath.setBounds(left, top, left + size, top + size);
+            mPath.setCornerRadius(radius);
+        } else if (mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            float size = previewSize * mScale * ICON_OVERLAP_FACTOR;
+            float radius = size * 0.15f;
             float offset = (previewSize - size) / 2;
             float left = basePreviewOffsetX + offset;
             float top = basePreviewOffsetY + offset;

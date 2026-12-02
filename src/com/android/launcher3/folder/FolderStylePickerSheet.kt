@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -130,6 +131,7 @@ class FolderStylePickerSheet(context: Context, attrs: AttributeSet?) :
             folder.content?.alpha = 1f
             folder.mFooter?.alpha = 1f
         }
+        icon.invalidatePreviewDrawingParams()
         icon.onItemsChanged(true)
     }
 
@@ -194,6 +196,14 @@ fun FolderStylePicker(
             Canvas(modifier = Modifier.size(80.dp)) {
                 withTransform({ scale(1.6f, 1.6f, center) }) {
                     when (selectedStyle) {
+                        LauncherSettings.Favorites.FOLDER_STYLE_HYPEROS -> {
+                            drawRoundRect(
+                                color = surfaceBright,
+                                cornerRadius = CornerRadius(size.width * 0.20f),
+                                size = size
+                            )
+                            drawHyperOsPreviewIcons(this, primaryColor, size.width)
+                        }
                         LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT -> {
                             drawCircle(surfaceBright)
                             drawQuadrantDots(this, primaryColor, center.x, center.y, size.width / 2)
@@ -228,9 +238,21 @@ fun FolderStylePicker(
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
         ) {
+            StyleOptionPreview(
+                name = stringResource(R.string.folder_style_hyperos),
+                selected = selectedStyle == LauncherSettings.Favorites.FOLDER_STYLE_HYPEROS,
+                onClick = {
+                    selectedStyle = LauncherSettings.Favorites.FOLDER_STYLE_HYPEROS
+                    onStyleSelected(selectedStyle, coverText.ifEmpty { null })
+                    showEmojiPicker = false
+                },
+                preview = { HyperOsPreview(it) }
+            )
             StyleOptionPreview(
                 name = stringResource(R.string.folder_style_quadrant),
                 selected = selectedStyle == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT,
@@ -404,6 +426,58 @@ fun StyleOptionPreview(
             color = color,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
+    }
+}
+
+@Composable
+private fun HyperOsPreview(dotColor: Color) {
+    Canvas(modifier = Modifier.size(40.dp)) {
+        drawRoundRect(
+            color = dotColor.copy(alpha = 0.14f),
+            cornerRadius = CornerRadius(size.width * 0.20f),
+            size = size
+        )
+        drawHyperOsPreviewIcons(this, dotColor, size.width)
+    }
+}
+
+private fun drawHyperOsPreviewIcons(scope: DrawScope, color: Color, boxSize: Float) {
+    val padding = boxSize * 0.088f
+    val gap = boxSize * 0.074f
+    val iconSize = (boxSize - 2f * padding - gap) / 2f
+    val iconRadius = CornerRadius(iconSize * 0.26f)
+    val step = iconSize + gap
+
+    // Slots 0, 1, 2: three full-size rounded-square icons
+    val primarySlots = arrayOf(
+        Offset(padding, padding),
+        Offset(padding + step, padding),
+        Offset(padding, padding + step)
+    )
+    for (pos in primarySlots) {
+        scope.drawRoundRect(
+            color = color,
+            topLeft = pos,
+            size = Size(iconSize, iconSize),
+            cornerRadius = iconRadius
+        )
+    }
+
+    // Slot 3 (bottom-right): flush 2x2 mini icon cluster
+    val miniGap = iconSize * 0.10f
+    val miniSize = (iconSize - miniGap) / 2f
+    val miniRadius = CornerRadius(miniSize * 0.28f)
+    val baseX = padding + step
+    val baseY = padding + step
+    for (row in 0..1) {
+        for (col in 0..1) {
+            scope.drawRoundRect(
+                color = color,
+                topLeft = Offset(baseX + col * (miniSize + miniGap), baseY + row * (miniSize + miniGap)),
+                size = Size(miniSize, miniSize),
+                cornerRadius = miniRadius
+            )
+        }
     }
 }
 

@@ -96,6 +96,7 @@ import com.android.launcher3.touch.CustomActionsListener;
 import com.android.launcher3.touch.CustomEventsTouchHandler;
 import com.android.launcher3.touch.CustomTouchDelegate;
 import com.android.launcher3.touch.WorkspaceItemCustomActionsListener;
+import com.android.launcher3.util.FolderStyle;
 import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.util.RunnableList;
@@ -144,6 +145,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     final ClippedFolderIconLayoutRule mPreviewLayoutRule;
     GridFolderLayoutRule mGridLayoutRule;
     CircleFolderLayoutRule mCircleLayoutRule;
+    HyperOsFolderLayoutRule mHyperOsLayoutRule;
     private final PreviewItemManager mPreviewItemManager;
     private PreviewItemDrawingParams mTmpParams = new PreviewItemDrawingParams(0, 0, 0);
     private final List<ItemInfo> mCurrentPreviewItems = new ArrayList<>();
@@ -204,6 +206,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         mPreviewLayoutRule = new ClippedFolderIconLayoutRule();
         mGridLayoutRule = new GridFolderLayoutRule();
         mCircleLayoutRule = new CircleFolderLayoutRule();
+        mHyperOsLayoutRule = new HyperOsFolderLayoutRule();
         mPreviewItemManager = new PreviewItemManager(this);
         mDotParams = new DotRenderer.DrawParams();
         mDotParams.setDotColor(Themes.getAttrColor(context, R.attr.notificationDotColor));
@@ -569,6 +572,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             // Make sure the layout rule is initialized
             mPreviewItemManager.recomputePreviewDrawingParams();
         }
+        if (isHyperOsLayout()) {
+            return mHyperOsLayoutRule;
+        }
         if (mInfo != null) {
             switch (mInfo.folderStyle) {
                 case LauncherSettings.Favorites.FOLDER_STYLE_GRID:
@@ -591,11 +597,41 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         return mCircleLayoutRule;
     }
 
+    public HyperOsFolderLayoutRule getHyperOsLayoutRule() {
+        return mHyperOsLayoutRule;
+    }
+
+    public boolean isEnlarged() {
+        return mInfo != null && mInfo.spanX == 2 && mInfo.spanY == 2;
+    }
+
+    /**
+     * True when this folder uses the HyperOS rounded-square 2x2 layout (either selected
+     * explicitly per-folder or inherited via the global HyperOS folder style).
+     */
+    public boolean isHyperOsLayout() {
+        int style = getFolderStyle();
+        if (style == LauncherSettings.Favorites.FOLDER_STYLE_HYPEROS) {
+            return true;
+        }
+        return style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT
+                && FolderStyle.isHyperOs(getContext());
+    }
+
+    public void invalidatePreviewDrawingParams() {
+        mPreviewItemManager.invalidateDrawingParams();
+        requestLayout();
+        invalidate();
+    }
+
     public int getFolderStyle() {
         return mInfo != null ? mInfo.folderStyle : LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT;
     }
 
     public int getMaxPreviewItems() {
+        if (isHyperOsLayout()) {
+            return HyperOsFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
+        }
         switch (getFolderStyle()) {
             case LauncherSettings.Favorites.FOLDER_STYLE_GRID:
                 return GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
@@ -818,15 +854,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     public void drawDot(Canvas canvas) {
         if (!mForceHideDot && ((mDotInfo != null && mDotInfo.hasDot()) || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
-            // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
-            int iconSize = mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
-            iconBounds.left = (getWidth() - iconSize) / 2;
-            iconBounds.right = iconBounds.left + iconSize;
-            iconBounds.top = getPaddingTop();
-            iconBounds.bottom = iconBounds.top + iconSize;
+            if (isEnlarged()) {
+                mBackground.getBounds(iconBounds);
+            } else {
+                // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
+                int iconSize = mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
+                iconBounds.left = (getWidth() - iconSize) / 2;
+                iconBounds.right = iconBounds.left + iconSize;
+                iconBounds.top = getPaddingTop();
+                iconBounds.bottom = iconBounds.top + iconSize;
 
-            float iconScale = (float) mBackground.previewSize / iconSize;
-            Utilities.scaleRectAboutCenter(iconBounds, iconScale);
+                float iconScale = (float) mBackground.previewSize / iconSize;
+                Utilities.scaleRectAboutCenter(iconBounds, iconScale);
+            }
 
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
@@ -841,7 +881,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 .getIconCenterVertically();
         int labelPadding = mActivity.getDeviceProfile().getWorkspaceProfile()
                 .getIconDrawablePaddingPx();
-        boolean isEnlarged = mInfo != null && mInfo.spanX == 2 && mInfo.spanY == 2;
+        boolean isEnlarged = isEnlarged();
         int iconSize = mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
         int labelHeight = 0;
         if (showLabel) {
@@ -852,11 +892,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mFolderName.getLayoutParams();
 
         if (isEnlarged) {
-            int enlargedPreviewSize = Math.max(mActivity.getDeviceProfile().getFolderProfile().getFolderIconSizePx(),
-                    (int) (MeasureSpec.getSize(widthMeasureSpec) * 0.85f));
-            int contentHeight = enlargedPreviewSize + (showLabel ? labelPadding + labelHeight : 0);
-            int topPadding = Math.max(0, (MeasureSpec.getSize(heightMeasureSpec)
-                    - contentHeight) / 2);
+            int availWidth = MeasureSpec.getSize(widthMeasureSpec);
+            int availHeight = MeasureSpec.getSize(heightMeasureSpec);
+            int labelSpace = showLabel ? (labelPadding + labelHeight) : 0;
+            float widthFraction = isHyperOsLayout() ? 0.91f : 0.85f;
+            int targetSize = (int) (availWidth * widthFraction);
+            if (availHeight > labelSpace) {
+                targetSize = Math.min(targetSize, availHeight - labelSpace);
+            }
+            int enlargedPreviewSize = Math.max(
+                    mActivity.getDeviceProfile().getFolderProfile().getFolderIconSizePx(),
+                    targetSize);
+            int contentHeight = enlargedPreviewSize + labelSpace;
+            int topPadding = Math.max(0, (availHeight - contentHeight) / 2);
             setPadding(getPaddingLeft(), topPadding, getPaddingRight(), getPaddingBottom());
             lp.topMargin = enlargedPreviewSize + labelPadding;
         } else if (shouldCenterIcon || !showLabel) {

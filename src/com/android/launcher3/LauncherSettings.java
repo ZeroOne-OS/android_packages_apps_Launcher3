@@ -341,6 +341,7 @@ public class LauncherSettings {
         public static final int FOLDER_STYLE_GRID = 1;
         public static final int FOLDER_STYLE_CIRCLE = 2;
         public static final int FOLDER_STYLE_COVER = 3;
+        public static final int FOLDER_STYLE_HYPEROS = 4;
 
         /**
          * Stores the cover text for the folder.

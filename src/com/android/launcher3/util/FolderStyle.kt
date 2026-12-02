@@ -21,18 +21,21 @@ import kotlin.math.roundToInt
  * - [GLASS]: Liquid Glass translucent Monet-tinted surface with lighter live blur and a
  *   luminous specular glass rim.
  * - [BLUR]: iOS 18 soft frosted Monet-tinted surface with heavier live backdrop blur and no rim.
+ * - [HYPER_OS]: HyperOS Launcher smoked frosted rounded-square folders (2x2 large folders with
+ *   3 direct-launch full-size icons + a bottom-right 2x2 mini icon cluster).
  */
 object FolderStyle {
 
     const val DEFAULT = "default"
     const val GLASS = "glass"
     const val BLUR = "blur"
+    const val HYPER_OS = "hyperos"
     const val DEFAULT_BLUR_INTENSITY = 100
     const val MAX_BLUR_INTENSITY = 150
     const val DEFAULT_OPACITY = 40
 
     @JvmField
-    val ALL: Set<String> = setOf(DEFAULT, GLASS, BLUR)
+    val ALL: Set<String> = setOf(DEFAULT, GLASS, BLUR, HYPER_OS)
 
     @JvmStatic
     fun get(context: Context): String {
@@ -59,9 +62,16 @@ object FolderStyle {
     @JvmStatic
     fun isBlur(context: Context): Boolean = isBlur(get(context))
 
-    /** True when either [GLASS] or [BLUR] custom folder styling is enabled. */
     @JvmStatic
-    fun isStyled(style: String?): Boolean = GLASS == style || BLUR == style
+    fun isHyperOs(style: String?): Boolean = HYPER_OS == style
+
+    @JvmStatic
+    fun isHyperOs(context: Context): Boolean = isHyperOs(get(context))
+
+    /** True when [GLASS], [BLUR], or [HYPER_OS] custom folder styling is enabled. */
+    @JvmStatic
+    fun isStyled(style: String?): Boolean =
+        GLASS == style || BLUR == style || HYPER_OS == style
 
     @JvmStatic
     fun isStyled(context: Context): Boolean = isStyled(get(context))
@@ -86,7 +96,7 @@ object FolderStyle {
     @JvmStatic
     fun baseBlurRadiusPx(context: Context, style: String): Int {
         val dimen = when {
-            isBlur(style) -> R.dimen.dock_pill_blur_radius
+            isBlur(style) || isHyperOs(style) -> R.dimen.dock_pill_blur_radius
             isGlass(style) -> R.dimen.dock_pill_glass_blur_radius
             else -> R.dimen.folder_blur_radius
         }
@@ -163,7 +173,17 @@ object FolderStyle {
         val userOpacity = opacity(context)
         val baseColor: Int
         val baseAlphaPct: Int
-        if (isBlur(style)) {
+        if (isHyperOs(style)) {
+            // Authentic HyperOS 3 smoked frosted glass: neutral deep charcoal on dark surfaces
+            // (lifted slightly above #000000 so it stays crisp over AMOLED black wallpapers) and
+            // clean frosted ice-white on light surfaces, with zero harsh borders.
+            baseColor = if (lightSurface) 0xFFF4F6FA.toInt() else 0xFF1A1C22.toInt()
+            baseAlphaPct = when {
+                isPreview -> (userOpacity * 0.92f).roundToInt().coerceIn(0, 100)
+                blurEnabled -> userOpacity
+                else -> (userOpacity * 1.40f).roundToInt().coerceIn(0, 100)
+            }
+        } else if (isBlur(style)) {
             baseColor = if (lightSurface) {
                 DockStyle.resolveAdaptiveTint(
                     context = context,

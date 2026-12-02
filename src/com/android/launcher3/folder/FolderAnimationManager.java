@@ -267,7 +267,10 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         play(a, getAnimator(mFolder.mFooter, ALPHA, 0, 1f), footerStartDelay, footerAlphaDuration);
 
         ShapeDelegate shapeDelegate;
-        if (mFolderIcon.getFolderStyle() == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+        if (mPreviewBackground.isHyperOsRoundedSquare()) {
+            shapeDelegate = new ShapeDelegate.RoundedSquare(
+                    PreviewBackground.HYPEROS_SHAPE_RADIUS_RATIO);
+        } else if (mFolderIcon.getFolderStyle() == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
             shapeDelegate = new ShapeDelegate.RoundedSquare(0.3f);
         } else {
             shapeDelegate = ThemeManager.INSTANCE.get(mContext).getFolderShape();

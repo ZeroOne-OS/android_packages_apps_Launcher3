@@ -99,8 +99,10 @@ public class PreviewItemManager {
     // as member variables for shared usage and to avoid computation on each frame
     private float mIntrinsicIconSize = -1;
     private int mTotalWidth = -1;
+    private int mPrevTotalHeight = -1;
     private int mPrevTopPadding = -1;
     private int mPrevFolderStyle = -1;
+    private boolean mPrevIsHyperOs = false;
     private Drawable mReferenceDrawable = null;
 
     private int mNumOfPrevItems = 0;
@@ -109,6 +111,10 @@ public class PreviewItemManager {
     private ArrayList<PreviewItemDrawingParams> mFirstPageParams = new ArrayList<>();
     // These hold the current page preview items. It is empty if the current page is the first page.
     private ArrayList<PreviewItemDrawingParams> mCurrentPageParams = new ArrayList<>();
+    // Cached drawables for the bottom-right 2x2 mini icon cluster (items 3..6), avoiding
+    // per-frame Drawable allocation in dispatchDraw().
+    private final ArrayList<ItemInfo> mMiniClusterItems = new ArrayList<>(4);
+    private final ArrayList<Drawable> mMiniClusterDrawables = new ArrayList<>(4);
 
     // We clip the preview items during the middle of the animation, so that it does not go outside
     // of the visual shape. We stop clipping at this threshold, since the preview items ultimately
@@ -200,6 +206,12 @@ public class PreviewItemManager {
         return animateDrawable;
     }
 
+    public void invalidateDrawingParams() {
+        mTotalWidth = -1;
+        mPrevTotalHeight = -1;
+        mPrevFolderStyle = -1;
+    }
+
     public void recomputePreviewDrawingParams() {
         if (mReferenceDrawable != null) {
             computePreviewDrawingParams(mReferenceDrawable.getIntrinsicWidth(),
@@ -209,30 +221,31 @@ public class PreviewItemManager {
 
     private void computePreviewDrawingParams(int drawableSize, int totalSize) {
         int folderStyle = mIcon.getFolderStyle();
+        boolean isHyperOs = mIcon.isHyperOsLayout();
+        int totalHeight = mIcon.getMeasuredHeight();
         if (mIntrinsicIconSize != drawableSize || mTotalWidth != totalSize ||
-                mPrevTopPadding != mIcon.getPaddingTop() || mPrevFolderStyle != folderStyle) {
+                mPrevTotalHeight != totalHeight || mPrevTopPadding != mIcon.getPaddingTop() ||
+                mPrevFolderStyle != folderStyle || mPrevIsHyperOs != isHyperOs) {
             mIntrinsicIconSize = drawableSize;
             mTotalWidth = totalSize;
+            mPrevTotalHeight = totalHeight;
             mPrevTopPadding = mIcon.getPaddingTop();
             mPrevFolderStyle = folderStyle;
+            mPrevIsHyperOs = isHyperOs;
+
+            boolean isRtl = Utilities.isRtl(mIcon.getResources());
+            int numColumns = mIcon.mActivity.getDeviceProfile().getFolderProfile().getNumColumns();
 
             mIcon.mBackground.setup(mIcon.getContext(), mIcon.mActivity, mIcon, mTotalWidth,
                     mIcon.getPaddingTop());
             mIcon.mPreviewLayoutRule.init(
-                    mIcon.mBackground.previewSize, mIntrinsicIconSize,
-                    Utilities.isRtl(mIcon.getResources()),
-                    mIcon.mActivity.getDeviceProfile().getFolderProfile().getNumColumns()
-            );
+                    mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
             mIcon.mGridLayoutRule.init(
-                    mIcon.mBackground.previewSize, mIntrinsicIconSize,
-                    Utilities.isRtl(mIcon.getResources()),
-                    mIcon.mActivity.getDeviceProfile().getFolderProfile().getNumColumns()
-            );
+                    mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
             mIcon.mCircleLayoutRule.init(
-                    mIcon.mBackground.previewSize, mIntrinsicIconSize,
-                    Utilities.isRtl(mIcon.getResources()),
-                    mIcon.mActivity.getDeviceProfile().getFolderProfile().getNumColumns()
-            );
+                    mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
+            mIcon.mHyperOsLayoutRule.init(
+                    mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
             updatePreviewItems(false);
         }
     }
@@ -243,6 +256,10 @@ public class PreviewItemManager {
         // create animations
         if (index == -1) {
             return getFinalIconParams(params);
+        }
+        if (mIcon.isHyperOsLayout()) {
+            return mIcon.mHyperOsLayoutRule.computePreviewItemDrawingParams(
+                    index, curNumItems, params);
         }
         int style = mIcon.getFolderStyle();
         switch (style) {
@@ -292,53 +309,99 @@ public class PreviewItemManager {
         }
     }
 
-    private void drawIndicatorDots(Canvas canvas, PreviewItemDrawingParams params, PointF offset) {
-        int style = mIcon.getFolderStyle();
+    private boolean usesMiniIconCluster() {
+        return mIcon.isHyperOsLayout()
+                || mIcon.getFolderStyle() == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT;
+    }
 
-        if (style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT) {
+    private void drawIndicatorDots(Canvas canvas, PreviewItemDrawingParams params, PointF offset) {
+        if (usesMiniIconCluster()) {
             drawQuadrantMiniIcons(canvas, params, offset);
         } else {
             drawDotsIndicator(canvas, params, offset);
         }
     }
 
+    private void rebuildMiniClusterDrawables() {
+        mMiniClusterItems.clear();
+        mMiniClusterDrawables.clear();
+        if (!usesMiniIconCluster() || mIcon.mInfo == null) {
+            return;
+        }
+        List<ItemInfo> items = mIcon.mInfo.getContents();
+        if (items.size() <= HyperOsFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW) {
+            return;
+        }
+        int startIndex = 3;
+        for (int itemIdx = startIndex; itemIdx < items.size() && mMiniClusterDrawables.size() < 4;
+                itemIdx++) {
+            ItemInfo item = items.get(itemIdx);
+            Drawable d = createDrawableForItem(item);
+            if (d == null) {
+                continue;
+            }
+            d.setCallback(mIcon);
+            mMiniClusterItems.add(item);
+            mMiniClusterDrawables.add(d);
+        }
+    }
+
     private void drawQuadrantMiniIcons(Canvas canvas, PreviewItemDrawingParams params, PointF offset) {
+        if (mMiniClusterDrawables.isEmpty()) {
+            rebuildMiniClusterDrawables();
+            if (mMiniClusterDrawables.isEmpty()) {
+                return;
+            }
+        }
         canvas.save();
         canvas.translate(offset.x + params.transX, offset.y + params.transY);
         canvas.scale(params.scale, params.scale);
 
         float iconSize = mIntrinsicIconSize;
-        float miniIconSize = iconSize * 0.42f;
-        float spacing = iconSize * 0.08f;
-        float startX = (iconSize - 2 * miniIconSize - spacing) / 2f;
-        float startY = startX;
+        boolean hyperOs = mIcon.isHyperOsLayout();
+        float spacing;
+        float miniIconSize;
+        float startX;
+        float startY;
+        if (hyperOs) {
+            // Flush-aligned 2x2 sub-grid matching the exact outer edges of adjacent primary icons.
+            spacing = iconSize * 0.10f;
+            miniIconSize = (iconSize - spacing) / 2f;
+            startX = 0f;
+            startY = 0f;
+        } else {
+            miniIconSize = iconSize * 0.42f;
+            spacing = iconSize * 0.08f;
+            startX = (iconSize - 2f * miniIconSize - spacing) / 2f;
+            startY = startX;
+        }
 
-        List<ItemInfo> items = mIcon.mInfo.getContents();
-        int startIndex = 3;
-
-        int drawn = 0;
-        for (int itemIdx = startIndex; itemIdx < items.size() && drawn < 4; itemIdx++) {
-            ItemInfo item = items.get(itemIdx);
-            Drawable icon = null;
-            if (item instanceof ItemInfoWithIcon) {
-                icon = ((ItemInfoWithIcon) item).newIcon(mContext, FLAG_THEMED);
-            }
-
+        boolean isRtl = Utilities.isRtl(mIcon.getResources());
+        int count = Math.min(4, mMiniClusterDrawables.size());
+        for (int drawn = 0; drawn < count; drawn++) {
+            Drawable icon = mMiniClusterDrawables.get(drawn);
             if (icon == null) {
+                continue;
+            }
+            Rect bounds = icon.getBounds();
+            if (bounds.width() <= 0 || bounds.height() <= 0) {
                 continue;
             }
 
             int row = drawn / 2;
             int col = drawn % 2;
+            if (isRtl) {
+                col = 1 - col;
+            }
             float x = startX + col * (miniIconSize + spacing);
             float y = startY + row * (miniIconSize + spacing);
 
             canvas.save();
             canvas.translate(x, y);
-            icon.setBounds(0, 0, (int) miniIconSize, (int) miniIconSize);
+            canvas.translate(-bounds.left, -bounds.top);
+            canvas.scale(miniIconSize / bounds.width(), miniIconSize / bounds.height());
             icon.draw(canvas);
             canvas.restore();
-            drawn++;
         }
 
         canvas.restore();
@@ -366,13 +429,23 @@ public class PreviewItemManager {
     }
 
     private int getIndicatorIndex() {
+        int totalItems = mIcon.mInfo != null ? mIcon.mInfo.getContents().size() : 0;
+        if (usesMiniIconCluster()) {
+            // Only replace slot 3 with the 2x2 mini icon cluster when there are > 4 items;
+            // folders with <= 4 items display 4 full-size direct-launch icons.
+            return totalItems > ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                    ? ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1
+                    : -1;
+        }
         int style = mIcon.getFolderStyle();
-        if (style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT) {
-            return ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1;
-        } else if (style == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
-            return GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1;
+        if (style == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            return totalItems > GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                    ? GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1
+                    : -1;
         } else if (style == LauncherSettings.Favorites.FOLDER_STYLE_CIRCLE) {
-            return 6;
+            return totalItems > CircleFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                    ? CircleFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                    : -1;
         }
         return -1;
     }
@@ -571,6 +644,9 @@ public class PreviewItemManager {
                 mReferenceDrawable = dummyParams.drawable;
             }
         }
+        if (page == 0) {
+            rebuildMiniClusterDrawables();
+        }
     }
 
     void onFolderClose(int currentPage) {
@@ -618,6 +694,18 @@ public class PreviewItemManager {
                 modified = true;
             }
         }
+        for (int i = 0; i < mMiniClusterItems.size(); i++) {
+            ItemInfo item = mMiniClusterItems.get(i);
+            if (itemCheck.test(item)
+                    || (item instanceof AppPairInfo api && api.anyMatch(itemCheck))) {
+                Drawable d = createDrawableForItem(item);
+                if (d != null) {
+                    d.setCallback(mIcon);
+                    mMiniClusterDrawables.set(i, d);
+                    modified = true;
+                }
+            }
+        }
         if (modified) {
             mIcon.invalidate();
         }
@@ -626,6 +714,11 @@ public class PreviewItemManager {
     boolean verifyDrawable(@NonNull Drawable who) {
         for (int i = 0; i < mFirstPageParams.size(); i++) {
             if (mFirstPageParams.get(i).drawable == who) {
+                return true;
+            }
+        }
+        for (int i = 0; i < mMiniClusterDrawables.size(); i++) {
+            if (mMiniClusterDrawables.get(i) == who) {
                 return true;
             }
         }

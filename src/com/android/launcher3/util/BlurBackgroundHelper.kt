@@ -68,4 +68,18 @@ constructor() {
     ) {
         DockStyle.updateSurfaceCornerRadius(view.background, cornerRadiusPx)
     }
+
+    /**
+     * Draws a blurred slice of the static wallpaper inside the closed folder's rounded-square
+     * bounds with zero SurfaceFlinger blur overhead. Returns true if wallpaper blur was drawn.
+     */
+    open fun drawClosedFolderWallpaperBlur(
+        canvas: Canvas,
+        host: View,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        cornerRadiusPx: Float,
+    ): Boolean = false
 }

@@ -142,9 +142,10 @@ class BlurredWallpaper private constructor(
         // The box blur radius used in the small bitmap; the downscale follows from it
         private const val SMALL_BLUR_RADIUS = 8
 
-        private var cached: BlurredWallpaper? = null
-        private var pending: Int? = null
-        private val waiting = mutableListOf<Runnable>()
+        private val cache = HashMap<Int, BlurredWallpaper>()
+        private val pending = HashSet<Int>()
+        private val waiting = HashMap<Int, MutableList<Runnable>>()
+        private var cachedOrientation: Int = 0
         private var staticWallpaper: Boolean? = null
         private var listening = false
         private val changeCallbacks = mutableListOf<Runnable>()
@@ -171,27 +172,34 @@ class BlurredWallpaper private constructor(
         /**
          * The wallpaper blurred for [radiusPx] screen pixels, or null while it is being built, in
          * which case [onReady] runs on the main thread once it is; main thread. Called on every
-         * draw of a pill, so it only reads fields: a wallpaper change drops the cached one.
+         * draw of a pill or closed folder, so it only reads fields: a wallpaper change drops the
+         * cached bitmaps. Keyed by [radiusPx] so dock pills and home folders can blur cleanly
+         * without thrashing each other's cache slot.
          */
         fun get(context: Context, radiusPx: Int, onReady: Runnable): BlurredWallpaper? {
             listen(context)
             val orientation = context.resources.configuration.orientation
-            cached?.let {
-                if (it.radiusPx == radiusPx && it.orientation == orientation) return it
+            if (cachedOrientation != orientation) {
+                cache.clear()
+                cachedOrientation = orientation
             }
-            if (onReady !in waiting) waiting.add(onReady)
-            if (pending == radiusPx) return null
-            pending = radiusPx
+            cache[radiusPx]?.let {
+                if (it.orientation == orientation) return it
+            }
+            val waiters = waiting.getOrPut(radiusPx) { mutableListOf() }
+            if (onReady !in waiters) waiters.add(onReady)
+            if (!pending.add(radiusPx)) return null
             val appContext = context.applicationContext
             val displaySize = displaySize(context)
             THREAD_POOL_EXECUTOR.execute {
                 val built = build(appContext, radiusPx, orientation, displaySize)
                 MAIN_EXECUTOR.execute {
-                    if (pending == radiusPx) pending = null
-                    val toRun = waiting.toList()
-                    waiting.clear()
+                    pending.remove(radiusPx)
+                    val toRun = waiting.remove(radiusPx)?.toList().orEmpty()
                     if (built != null) {
-                        cached = built
+                        if (cachedOrientation == orientation) {
+                            cache[radiusPx] = built
+                        }
                         toRun.forEach { it.run() }
                     } else {
                         // Unreadable: the pills go back to the cross-window blur until the
@@ -210,7 +218,7 @@ class BlurredWallpaper private constructor(
             WallpaperManager.getInstance(context).addOnColorsChangedListener(
                 { _: WallpaperColors?, which: Int ->
                     if (which and WallpaperManager.FLAG_SYSTEM != 0) {
-                        cached = null
+                        cache.clear()
                         staticWallpaper = null
                         changeCallbacks.toList().forEach { it.run() }
                     }
