@@ -67,6 +67,15 @@ public class CircleFolderLayoutRule extends ClippedFolderIconLayoutRule {
     }
 
     @Override
+    public PreviewItemDrawingParams computeSpringAnimationItemParams(int index, int numItemsInPage,
+            int page, int numFolderColumns, PreviewItemDrawingParams params) {
+        int clampedIndex = (page == 0 && index < MAX_NUM_ITEMS_IN_PREVIEW)
+                ? index
+                : MAX_NUM_ITEMS_IN_PREVIEW - 1;
+        return computePreviewItemDrawingParams(clampedIndex, numItemsInPage, params);
+    }
+
+    @Override
     public float scaleForItem(int numItems, int page) {
         return 0.30f * mBaselineIconScale;
     }

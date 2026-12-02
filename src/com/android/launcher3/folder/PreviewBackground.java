@@ -328,6 +328,22 @@ public class PreviewBackground extends DelegatedCellDrawing {
         return (int) (mScale * getRadius());
     }
 
+    int getScaledWidth() {
+        int w = previewWidth > 0 ? previewWidth : previewSize;
+        if (isHyperOsRoundedSquare() || mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            return Math.round(w * mScale);
+        }
+        return getScaledRadius() * 2;
+    }
+
+    int getScaledHeight() {
+        int h = previewHeight > 0 ? previewHeight : previewSize;
+        if (isHyperOsRoundedSquare() || mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            return Math.round(h * mScale);
+        }
+        return getScaledRadius() * 2;
+    }
+
     int getOffsetX() {
         int w = previewWidth > 0 ? previewWidth : previewSize;
         if (isHyperOsRoundedSquare() || mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {

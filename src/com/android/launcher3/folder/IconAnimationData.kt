@@ -77,8 +77,18 @@ data class IconAnimationData(
                 iconLayoutParams.isLockedToGrid = true
                 shortcutsAndWidgets?.setupLp(currentIcon)
 
-                // Match scale of icons in the preview of the items on the first page.
-                val previewIconScale = layoutRule.scaleForItem(numItemsOnPage, page)
+                // Match positions and per-icon scale (including 2x2 mini-cluster items) in preview.
+                layoutRule.computeSpringAnimationItemParams(
+                    i,
+                    numItemsOnPage,
+                    page,
+                    numFolderColumns,
+                    mTmpParams,
+                )
+
+                val previewIconScale =
+                    if (mTmpParams.scale > 0f) mTmpParams.scale
+                    else layoutRule.scaleForItem(numItemsOnPage, page)
                 val previewIconSize = layoutRule.iconSize * previewIconScale
                 val baseIconSize = getBubbleTextView(currentIcon).iconSize.toFloat()
                 val iconScale = previewIconSize / baseIconSize
@@ -87,19 +97,12 @@ data class IconAnimationData(
                 val initialIconScale = iconScale / folderAnimationData.folderScale
                 // Scale when folder open
                 val finalIconScale = 1f
-                // Scale to start with in Animation
+                // Scale to start with in Animation (pivot at 0,0 matches top-left transX/transY)
                 val startScale = if (isOpening) initialIconScale else finalIconScale
+                currentIcon.pivotX = 0f
+                currentIcon.pivotY = 0f
                 currentIcon.scaleX = startScale
                 currentIcon.scaleY = startScale
-
-                // Match positions of the icons in the folder with their positions in the preview
-                layoutRule.computeSpringAnimationItemParams(
-                    i,
-                    numItemsOnPage,
-                    page,
-                    numFolderColumns,
-                    mTmpParams,
-                )
 
                 // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
                 // offset by the actual size.

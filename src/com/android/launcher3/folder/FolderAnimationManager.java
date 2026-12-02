@@ -149,7 +149,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         float scaleRelativeToDragLayer = mFolder.mActivityContext.getDragLayer()
                 .getDescendantRectRelativeToSelf(mFolderIcon, folderIconPos);
         int scaledRadius = mPreviewBackground.getScaledRadius();
-        float initialSize = (scaledRadius * 2) * scaleRelativeToDragLayer;
+        float initialWidth = mPreviewBackground.getScaledWidth() * scaleRelativeToDragLayer;
+        float initialHeight = mPreviewBackground.getScaledHeight() * scaleRelativeToDragLayer;
 
         // Match size/scale of icons in the preview
         boolean isEnlargedIcon = mFolderIcon.mInfo != null
@@ -185,7 +186,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
 
         int previewItemOffsetX = 0;
         if (Utilities.isRtl(mContext.getResources())) {
-            previewItemOffsetX = (int) (lp.width * initialScale - initialSize);
+            previewItemOffsetX = (int) (lp.width * initialScale - initialWidth);
         }
 
         final int paddingOffsetX = (int) (mContent.getPaddingLeft() * initialScale);
@@ -219,8 +220,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         int totalOffsetX = paddingOffsetX + previewItemOffsetX;
         Rect startRect = new Rect(totalOffsetX,
                 paddingOffsetY,
-                Math.round((totalOffsetX + initialSize)),
-                Math.round((paddingOffsetY + initialSize)));
+                Math.round((totalOffsetX + initialWidth)),
+                Math.round((paddingOffsetY + initialHeight)));
         Rect endRect = new Rect(0, 0, lp.width, lp.height);
         float finalRadius = mFolderBackground.getCornerRadius();
 
@@ -397,8 +398,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
      * Returns the list of "preview items" on {@param page}.
      */
     private List<View> getPreviewIconsOnPage(int page) {
-        return mPreviewVerifier.setFolderInfo(mFolder.mInfo)
-                .previewItemsForPage(page, mFolder.getIconsInReadingOrder());
+        return FolderAnimationSpringBuilderManager.Companion.getPreviewIconsOnPage(mFolder, page);
     }
 
     /**
@@ -408,11 +408,11 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             int previewItemOffsetX, int previewItemOffsetY) {
         ClippedFolderIconLayoutRule rule = mFolderIcon.getLayoutRule();
         boolean isOnFirstPage = mFolder.mContent.getCurrentPage() == 0;
-        final List<View> itemsInPreview = getPreviewIconsOnPage(
-                isOnFirstPage ? 0 : mFolder.mContent.getCurrentPage());
+        final int page = isOnFirstPage ? 0 : mFolder.mContent.getCurrentPage();
+        final List<View> itemsInPreview = getPreviewIconsOnPage(page);
         final int numItemsInPreview = itemsInPreview.size();
-        final int numItemsInFirstPagePreview = isOnFirstPage
-                ? numItemsInPreview : MAX_NUM_ITEMS_IN_PREVIEW;
+        final int numItemsOnPage = mFolder.getItemsOnPage(page).size();
+        final int numFolderColumns = mPreviewVerifier.setFolderInfo(mFolder.mInfo).getCountX();
 
         TimeInterpolator previewItemInterpolator = getPreviewItemInterpolator();
 
@@ -425,8 +425,16 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             vLp.isLockedToGrid = true;
             cwc.setupLp(v);
 
-            // Match scale of icons in the preview of the items on the first page.
-            float previewScale = rule.scaleForItem(numItemsInFirstPagePreview, 0);
+            // Match positions and per-icon scale (including 2x2 mini-cluster items) in preview.
+            if (isOnFirstPage) {
+                rule.computeSpringAnimationItemParams(
+                        i, numItemsOnPage, 0, numFolderColumns, mTmpParams);
+            } else {
+                rule.computePreviewItemDrawingParams(i, MAX_NUM_ITEMS_IN_PREVIEW, mTmpParams);
+            }
+            float previewScale = mTmpParams.scale > 0f
+                    ? mTmpParams.scale
+                    : rule.scaleForItem(numItemsOnPage, page);
             float previewSize = rule.getIconSize() * previewScale;
             float baseIconSize = getBubbleTextView(v).getIconSize();
             float iconScale = previewSize / baseIconSize;
@@ -434,11 +442,11 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             final float initialScale = iconScale / folderScale;
             final float finalScale = 1f;
             float scale = mIsOpening ? initialScale : finalScale;
+            v.setPivotX(0f);
+            v.setPivotY(0f);
             v.setScaleX(scale);
             v.setScaleY(scale);
 
-            // Match positions of the icons in the folder with their positions in the preview
-            rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams);
             // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
             // offset by the actual size.
             int iconOffsetX = (int) ((vLp.width - baseIconSize) * iconScale) / 2;
@@ -482,6 +490,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 @Override
                 public void onAnimationStart(Animator animation) {
                     super.onAnimationStart(animation);
+                    v.setPivotX(0f);
+                    v.setPivotY(0f);
                     // Necessary to initialize values here because of the start delay.
                     if (mIsOpening) {
                         v.setTranslationX(xDistance);
@@ -498,6 +508,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                     v.setTranslationY(0.0f);
                     v.setScaleX(1f);
                     v.setScaleY(1f);
+                    v.resetPivot();
                 }
             });
         }

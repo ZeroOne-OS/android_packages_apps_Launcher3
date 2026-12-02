@@ -44,6 +44,10 @@ data class FolderAnimationData(
     val initialFolderScale: Float,
     /** initial size of preview background before animation */
     val initialFolderSize: Float,
+    /** initial width of preview background before animation (handles 2x2 rectangular folders) */
+    val initialFolderWidth: Float,
+    /** initial height of preview background before animation (handles 2x2 rectangular folders) */
+    val initialFolderHeight: Float,
     /** initial x offset of folder content */
     val previewOffsetX: Int,
     /** scaled offset X for folder preview */
@@ -81,6 +85,8 @@ data class FolderAnimationData(
                     mActivityContext.deviceProfile.folderProfile.childIconSizePx.toFloat()
                 }
             val initialFolderSize = (scaledFolderRadius * 2) * scaleRelativeToDragLayer
+            val initialFolderWidth = previewBackground.scaledWidth * scaleRelativeToDragLayer
+            val initialFolderHeight = previewBackground.scaledHeight * scaleRelativeToDragLayer
             val initialFolderScale =
                 if (baseIconSize > 0f && previewSize > 0f) {
                     (previewSize / baseIconSize * scaleRelativeToDragLayer).coerceIn(0.25f, 1.0f)
@@ -91,7 +97,7 @@ data class FolderAnimationData(
             // Get offsets for Previews and Content
             val initialPreviewItemOffsetX =
                 if (Utilities.isRtl(context.resources)) {
-                    (layoutParams.width * initialFolderScale - initialFolderSize).toInt()
+                    (layoutParams.width * initialFolderScale - initialFolderWidth).toInt()
                 } else 0
             val contentOffsetX = (content.paddingLeft * initialFolderScale).toInt()
             val contentOffsetY = (content.paddingTop * initialFolderScale).toInt()
@@ -127,6 +133,8 @@ data class FolderAnimationData(
                 folderRadiusDifference = folderRadiusDifference,
                 initialFolderScale = initialFolderScale,
                 initialFolderSize = initialFolderSize,
+                initialFolderWidth = initialFolderWidth,
+                initialFolderHeight = initialFolderHeight,
                 previewOffsetX = initialPreviewItemOffsetX + contentOffsetX,
                 scaledPreviewOffsetX =
                     (initialPreviewItemOffsetX / scaleRelativeToDragLayer).toInt() +

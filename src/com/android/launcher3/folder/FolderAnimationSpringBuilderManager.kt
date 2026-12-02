@@ -22,6 +22,7 @@ import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY
 import com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM
 import com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY
+import com.android.launcher3.LauncherSettings
 import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.ClipRevealData.Factory.getClipRevealData
 import com.android.launcher3.folder.FolderAnimationData.Factory.getAnimationData
@@ -83,8 +84,45 @@ class FolderAnimationSpringBuilderManager(
             scrim.setBackgroundColor(Color.TRANSPARENT)
         }
 
-        /** Returns the list of "preview items" on {@param page}. */
+        /**
+         * Returns the list of "preview items" on {@param page} that stay opaque during the open
+         * and close transitions. On page 0 this matches the exact reading-order items rendered by
+         * [PreviewItemManager] (including the 2x2 mini-cluster items 3..6 for HyperOS / Quadrant
+         * folders with > 4 items) so no icons vanish or pop at animation handoff.
+         */
         fun getPreviewIconsOnPage(folder: Folder, page: Int): List<View> {
+            if (page == 0) {
+                val pageIcons = folder.getItemsOnPage(0)
+                val folderIcon = folder.folderIcon
+                val style = folderIcon.folderStyle
+                val visibleCount =
+                    when {
+                        folderIcon.isHyperOsLayout() ||
+                            style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT -> {
+                            if (pageIcons.size > ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW) {
+                                ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_WITH_MINI_CLUSTER
+                            } else {
+                                pageIcons.size
+                            }
+                        }
+                        style == LauncherSettings.Favorites.FOLDER_STYLE_GRID -> {
+                            if (folder.itemCount > GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW) {
+                                GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1
+                            } else {
+                                GridFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                            }
+                        }
+                        style == LauncherSettings.Favorites.FOLDER_STYLE_CIRCLE -> {
+                            if (folder.itemCount > CircleFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW) {
+                                CircleFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1
+                            } else {
+                                CircleFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                            }
+                        }
+                        else -> ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
+                    }
+                return pageIcons.take(visibleCount)
+            }
             return createFolderGridOrganizer(folder.mActivityContext.deviceProfile)
                 .setFolderInfo(folder.mInfo)
                 .previewItemsForPage(page, folder.iconsInReadingOrder)

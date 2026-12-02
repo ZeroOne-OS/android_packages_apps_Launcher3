@@ -84,9 +84,17 @@ public class ClippedFolderIconLayoutRule {
         return params;
     }
 
+    /** Mini-cluster proportions matching PreviewItemManager.drawQuadrantMiniIcons (Quadrant). */
+    private static final float QUADRANT_MINI_ICON_RATIO = 0.42f;
+    private static final float QUADRANT_MINI_SPACING_RATIO = 0.08f;
+    private static final float QUADRANT_MINI_INSET_RATIO =
+            (1f - 2f * QUADRANT_MINI_ICON_RATIO - QUADRANT_MINI_SPACING_RATIO) / 2f;
+    public static final int MAX_NUM_ITEMS_WITH_MINI_CLUSTER = 7;
+
     /**
-     * Computes positions for icons in folder as part of spring animation. Here both preview icons
-     * and the rest of the content icons are animated along the same grid.
+     * Computes positions for icons in folder as part of spring animation. On page 0 with > 4
+     * items, indices 0..2 map to the 3 primary preview slots and indices 3..6 map to the exact
+     * 2x2 mini-cluster inside slot 3 so open/close transitions match PreviewItemManager 1:1.
      *
      * @param index          index of icon in folder
      * @param numItemsInPage current number of items in page
@@ -98,14 +106,47 @@ public class ClippedFolderIconLayoutRule {
         float transX;
         float transY;
 
-        if (numItemsInPage <= MAX_NUM_ITEMS_IN_PREVIEW && page == 0) {
+        if (page == 0 && numItemsInPage <= MAX_NUM_ITEMS_IN_PREVIEW) {
             getPosition(index, numItemsInPage, mTmpPoint);
+            transX = mTmpPoint[0];
+            transY = mTmpPoint[1];
+        } else if (page == 0) {
+            float slotScale = scaleForItem(MAX_NUM_ITEMS_IN_PREVIEW, 0);
+            if (index < MAX_NUM_ITEMS_IN_PREVIEW - 1) {
+                getPosition(index, MAX_NUM_ITEMS_IN_PREVIEW, mTmpPoint);
+                transX = mTmpPoint[0];
+                transY = mTmpPoint[1];
+                totalScale = slotScale;
+            } else {
+                getPosition(MAX_NUM_ITEMS_IN_PREVIEW - 1, MAX_NUM_ITEMS_IN_PREVIEW, mTmpPoint);
+                float slotX = mTmpPoint[0];
+                float slotY = mTmpPoint[1];
+                float slotSize = mIconSize * slotScale;
+                float miniScale = slotScale * QUADRANT_MINI_ICON_RATIO;
+                float miniSize = slotSize * QUADRANT_MINI_ICON_RATIO;
+                totalScale = miniScale;
+                if (index < MAX_NUM_ITEMS_WITH_MINI_CLUSTER) {
+                    int subIndex = index - (MAX_NUM_ITEMS_IN_PREVIEW - 1);
+                    int subRow = subIndex / 2;
+                    int subCol = subIndex % 2;
+                    if (mIsRtl) {
+                        subCol = 1 - subCol;
+                    }
+                    float inset = slotSize * QUADRANT_MINI_INSET_RATIO;
+                    float step = slotSize
+                            * (QUADRANT_MINI_ICON_RATIO + QUADRANT_MINI_SPACING_RATIO);
+                    transX = slotX + inset + subCol * step;
+                    transY = slotY + inset + subRow * step;
+                } else {
+                    transX = slotX + (slotSize - miniSize) / 2f;
+                    transY = slotY + (slotSize - miniSize) / 2f;
+                }
+            }
         } else {
             getGridPosition(index / numFolderColumns, index % numFolderColumns, mTmpPoint);
+            transX = mTmpPoint[0];
+            transY = mTmpPoint[1];
         }
-
-        transX = mTmpPoint[0];
-        transY = mTmpPoint[1];
 
         if (params == null) {
             params = new PreviewItemDrawingParams(transX, transY, totalScale);

@@ -82,13 +82,47 @@ public class HyperOsFolderLayoutRule extends ClippedFolderIconLayoutRule {
         return params;
     }
 
+    /** Mini-cluster proportions matching PreviewItemManager.drawQuadrantMiniIcons (HyperOS). */
+    private static final float MINI_CLUSTER_SPACING_RATIO = 0.10f;
+    private static final float MINI_CLUSTER_ICON_RATIO = (1f - MINI_CLUSTER_SPACING_RATIO) / 2f;
+    public static final int MAX_NUM_ITEMS_WITH_MINI_CLUSTER = 7;
+
     @Override
     public PreviewItemDrawingParams computeSpringAnimationItemParams(int index, int numItemsInPage,
             int page, int numFolderColumns, PreviewItemDrawingParams params) {
-        int clampedIndex = (page == 0 && index < MAX_NUM_ITEMS_IN_PREVIEW)
-                ? index
-                : MAX_NUM_ITEMS_IN_PREVIEW;
-        return computePreviewItemDrawingParams(clampedIndex, numItemsInPage, params);
+        if (page == 0 && (numItemsInPage <= MAX_NUM_ITEMS_IN_PREVIEW
+                || index < MAX_NUM_ITEMS_IN_PREVIEW - 1)) {
+            return computePreviewItemDrawingParams(index, numItemsInPage, params);
+        }
+
+        // Slot 3 (bottom-right) holds the 2x2 mini-cluster for items 3..6 when > 4 items exist.
+        params = computePreviewItemDrawingParams(
+                MAX_NUM_ITEMS_IN_PREVIEW - 1, numItemsInPage, params);
+        float slotX = params.transX;
+        float slotY = params.transY;
+        float slotScale = params.scale;
+        float slotSize = mIconSize * slotScale;
+        float miniScale = slotScale * MINI_CLUSTER_ICON_RATIO;
+        float miniSize = slotSize * MINI_CLUSTER_ICON_RATIO;
+
+        if (page == 0 && index < MAX_NUM_ITEMS_WITH_MINI_CLUSTER) {
+            int subIndex = index - (MAX_NUM_ITEMS_IN_PREVIEW - 1);
+            int subRow = subIndex / GRID_SIZE;
+            int subCol = subIndex % GRID_SIZE;
+            if (mIsRtl) {
+                subCol = GRID_SIZE - 1 - subCol;
+            }
+            float step = slotSize * (MINI_CLUSTER_ICON_RATIO + MINI_CLUSTER_SPACING_RATIO);
+            params.update(slotX + subCol * step, slotY + subRow * step, miniScale);
+        } else {
+            // Extra icons beyond the 4 mini-cluster slots (or on later pages) dissolve into
+            // the center of the mini-cluster as they fade out.
+            params.update(
+                    slotX + (slotSize - miniSize) / 2f,
+                    slotY + (slotSize - miniSize) / 2f,
+                    miniScale);
+        }
+        return params;
     }
 
     @Override

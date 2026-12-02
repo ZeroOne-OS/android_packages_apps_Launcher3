@@ -539,6 +539,10 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             object : AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: Animator) {
                     super.onAnimationStart(animation)
+                    // Top-left pivot ensures per-icon scaling (e.g. mini-cluster items) lands
+                    // pixel-aligned with PreviewItemManager's transX/transY coordinates.
+                    icon.pivotX = 0f
+                    icon.pivotY = 0f
                     // Necessary to initialize values here because of the start delay.
                     if (isOpening) {
                         icon.translationX = xDistance
@@ -557,6 +561,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     icon.translationY = 0.0f
                     icon.scaleX = 1f
                     icon.scaleY = 1f
+                    icon.resetPivot()
                     if (!itemsInPreview.contains(icon)) {
                         icon.alpha = 1f
                     }
