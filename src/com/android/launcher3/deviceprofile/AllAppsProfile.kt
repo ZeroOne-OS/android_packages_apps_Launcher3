@@ -192,11 +192,16 @@ data class AllAppsProfile(
                 val cellLayoutHorizontalPadding: Int =
                     (workspaceProfile.cellLayoutPaddingPx.left +
                         workspaceProfile.cellLayoutPaddingPx.right) / 2
+                val maxPhonePadding =
+                    context.resources.getDimensionPixelSize(R.dimen.all_apps_horizontal_padding_max)
                 leftAndRight =
-                    max(
-                        0,
-                        workspaceProfile.desiredWorkspaceHorizontalMarginPx +
-                            cellLayoutHorizontalPadding - (borderSpacePx.x / 2),
+                    min(
+                        maxPhonePadding,
+                        max(
+                            0,
+                            workspaceProfile.desiredWorkspaceHorizontalMarginPx +
+                                cellLayoutHorizontalPadding - (borderSpacePx.x / 2),
+                        ),
                     )
             }
             allAppsStyle.recycle()
@@ -351,11 +356,19 @@ data class AllAppsProfile(
             // This workaround is needed to align AllApps icons with Workspace icons
             // since AllApps doesn't have borders between cells
             val halfBorder: Int = allAppsBorderSpacePx.x / 2
+            var padStart = max(0, responsiveAllAppsWidthSpec.startPaddingPx - halfBorder)
+            var padEnd = max(0, responsiveAllAppsWidthSpec.endPaddingPx - halfBorder)
+            if (!deviceProperties.isLargeScreen) {
+                val maxPhonePadding =
+                    res.getDimensionPixelSize(R.dimen.all_apps_horizontal_padding_max)
+                padStart = min(padStart, maxPhonePadding)
+                padEnd = min(padEnd, maxPhonePadding)
+            }
             val allAppsPadding =
                 Rect(
-                    /* left */ responsiveAllAppsWidthSpec.startPaddingPx - halfBorder,
+                    /* left */ padStart,
                     /* top */ allAppsTopPadding,
-                    /* right */ responsiveAllAppsWidthSpec.endPaddingPx - halfBorder,
+                    /* right */ padEnd,
                     /* bottom */ 0,
                 )
 
