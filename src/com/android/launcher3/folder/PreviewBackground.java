@@ -92,6 +92,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
     private View mInvalidateDelegate;
 
     int previewSize;
+    int previewWidth;
+    int previewHeight;
     int basePreviewOffsetX;
     int basePreviewOffsetY;
 
@@ -218,6 +220,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
         DeviceProfile grid = activity.getDeviceProfile();
         previewSize = grid.getFolderProfile().getFolderIconSizePx();
+        previewWidth = previewSize;
+        previewHeight = previewSize;
 
         boolean isEnlarged = availableSpaceX > grid.getWorkspaceProfile().getIconSizePx() * 1.5;
         int infoSpanX = 0, infoSpanY = 0;
@@ -243,30 +247,22 @@ public class PreviewBackground extends DelegatedCellDrawing {
         }
 
         if (isEnlarged) {
-            float widthFraction = mIsHyperOsLayout ? 0.91f : 0.85f;
-            int targetSize = (int) (availableSpaceX * widthFraction);
-            if (invalidateDelegate instanceof FolderIcon) {
-                FolderIcon fi = (FolderIcon) invalidateDelegate;
-                int availHeight = fi.getMeasuredHeight();
-                if (availHeight > 0) {
-                    int labelSpace = 0;
-                    if (fi.mFolderName != null && fi.mFolderName.shouldShowLabel()) {
-                        Paint.FontMetrics fm = fi.mFolderName.getPaint().getFontMetrics();
-                        int labelHeight = (int) Math.ceil(fm.bottom - fm.top);
-                        labelSpace = grid.getWorkspaceProfile().getIconDrawablePaddingPx()
-                                + labelHeight;
-                    }
-                    if (availHeight > labelSpace) {
-                        targetSize = Math.min(targetSize, availHeight - labelSpace);
-                    }
-                }
-            }
-            if (targetSize > previewSize) {
+            if (invalidateDelegate instanceof FolderIcon fi && fi.getMeasuredHeight() > 0) {
+                int[] metrics = new int[3];
+                fi.computeEnlargedMetrics(availableSpaceX, fi.getMeasuredHeight(), metrics);
+                previewWidth = metrics[0];
+                previewHeight = metrics[1];
+                previewSize = Math.min(previewWidth, previewHeight);
+            } else {
+                float widthFraction = mIsHyperOsLayout ? 0.91f : 0.85f;
+                int targetSize = Math.max(previewSize, (int) (availableSpaceX * widthFraction));
                 previewSize = targetSize;
+                previewWidth = targetSize;
+                previewHeight = targetSize;
             }
         }
 
-        basePreviewOffsetX = (availableSpaceX - previewSize) / 2;
+        basePreviewOffsetX = (availableSpaceX - previewWidth) / 2;
         if (isEnlarged) {
             basePreviewOffsetY = topPadding;
         } else {
@@ -303,9 +299,25 @@ public class PreviewBackground extends DelegatedCellDrawing {
     void getBounds(Rect outBounds) {
         int top = basePreviewOffsetY;
         int left = basePreviewOffsetX;
-        int right = left + previewSize;
-        int bottom = top + previewSize;
+        int right = left + (previewWidth > 0 ? previewWidth : previewSize);
+        int bottom = top + (previewHeight > 0 ? previewHeight : previewSize);
         outBounds.set(left, top, right, bottom);
+    }
+
+    int getContentOffsetX() {
+        if (mIsHyperOsLayout) {
+            return basePreviewOffsetX;
+        }
+        int w = previewWidth > 0 ? previewWidth : previewSize;
+        return basePreviewOffsetX + (w - previewSize) / 2;
+    }
+
+    int getContentOffsetY() {
+        if (mIsHyperOsLayout) {
+            return basePreviewOffsetY;
+        }
+        int h = previewHeight > 0 ? previewHeight : previewSize;
+        return basePreviewOffsetY + (h - previewSize) / 2;
     }
 
     public int getRadius() {
@@ -317,11 +329,19 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     int getOffsetX() {
-        return basePreviewOffsetX - (getScaledRadius() - getRadius());
+        int w = previewWidth > 0 ? previewWidth : previewSize;
+        if (isHyperOsRoundedSquare() || mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            return Math.round(basePreviewOffsetX - (w * mScale - w) / 2f);
+        }
+        return basePreviewOffsetX + (w - previewSize) / 2 - (getScaledRadius() - getRadius());
     }
 
     int getOffsetY() {
-        return basePreviewOffsetY - (getScaledRadius() - getRadius());
+        int h = previewHeight > 0 ? previewHeight : previewSize;
+        if (isHyperOsRoundedSquare() || mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
+            return Math.round(basePreviewOffsetY - (h * mScale - h) / 2f);
+        }
+        return basePreviewOffsetY + (h - previewSize) / 2 - (getScaledRadius() - getRadius());
     }
 
     /**
@@ -356,16 +376,17 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mPaint.setColor(getBgColor());
 
         if (isHyperOsRoundedSquare()) {
-            float size = previewSize * mScale;
-            float radius = size * HYPEROS_CORNER_RADIUS_RATIO;
+            float w = (previewWidth > 0 ? previewWidth : previewSize) * mScale;
+            float h = (previewHeight > 0 ? previewHeight : previewSize) * mScale;
+            float radius = Math.min(w, h) * HYPEROS_CORNER_RADIUS_RATIO;
             float left = getOffsetX();
             float top = getOffsetY();
             if (mBlurBackgroundHelper != null && mInvalidateDelegate != null
                     && !drawingDelegated()) {
                 mBlurBackgroundHelper.drawClosedFolderWallpaperBlur(
-                        canvas, mInvalidateDelegate, left, top, left + size, top + size, radius);
+                        canvas, mInvalidateDelegate, left, top, left + w, top + h, radius);
             }
-            canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
+            canvas.drawRoundRect(left, top, left + w, top + h, radius, radius, mPaint);
             if (mIsGlassSurface) {
                 float inset = mStrokeWidth * 0.5f;
                 mPaint.setStyle(Paint.Style.STROKE);
@@ -373,20 +394,21 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
                 canvas.drawRoundRect(
                         left + inset, top + inset,
-                        left + size - inset, top + size - inset,
+                        left + w - inset, top + h - inset,
                         radius, radius, mPaint);
             }
         } else if (mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
-            float size = previewSize * mScale;
-            float radius = size * 0.15f;
+            float w = (previewWidth > 0 ? previewWidth : previewSize) * mScale;
+            float h = (previewHeight > 0 ? previewHeight : previewSize) * mScale;
+            float radius = Math.min(w, h) * 0.15f;
             float left = getOffsetX();
             float top = getOffsetY();
             if (mBlurBackgroundHelper != null && mInvalidateDelegate != null
                     && !drawingDelegated() && FolderStyle.isStyled(mContext)) {
                 mBlurBackgroundHelper.drawClosedFolderWallpaperBlur(
-                        canvas, mInvalidateDelegate, left, top, left + size, top + size, radius);
+                        canvas, mInvalidateDelegate, left, top, left + w, top + h, radius);
             }
-            canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
+            canvas.drawRoundRect(left, top, left + w, top + h, radius, radius, mPaint);
             if (mIsGlassSurface) {
                 float inset = mStrokeWidth * 0.5f;
                 mPaint.setStyle(Paint.Style.STROKE);
@@ -394,7 +416,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
                 canvas.drawRoundRect(
                         left + inset, top + inset,
-                        left + size - inset, top + size - inset,
+                        left + w - inset, top + h - inset,
                         radius, radius, mPaint);
             }
         } else {
@@ -519,11 +541,12 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(color);
         if (isHyperOsRoundedSquare()) {
-            float size = previewSize * mScale;
-            float radius = size * HYPEROS_CORNER_RADIUS_RATIO;
+            float w = (previewWidth > 0 ? previewWidth : previewSize) * mScale;
+            float h = (previewHeight > 0 ? previewHeight : previewSize) * mScale;
+            float radius = Math.min(w, h) * HYPEROS_CORNER_RADIUS_RATIO;
             float left = getOffsetX();
             float top = getOffsetY();
-            canvas.drawRoundRect(left, top, left + size, top + size, radius, radius, mPaint);
+            canvas.drawRoundRect(left, top, left + w, top + h, radius, radius, mPaint);
         } else {
             getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
         }
@@ -534,23 +557,28 @@ public class PreviewBackground extends DelegatedCellDrawing {
     public PathWrapper getClipPath() {
         mPath.reset();
         if (isHyperOsRoundedSquare()) {
-            float size = previewSize * mScale * ICON_OVERLAP_FACTOR;
-            float radius = size * HYPEROS_CORNER_RADIUS_RATIO;
-            float offset = (previewSize - size) / 2;
-            float left = basePreviewOffsetX + offset;
-            float top = basePreviewOffsetY + offset;
+            float baseW = previewWidth > 0 ? previewWidth : previewSize;
+            float baseH = previewHeight > 0 ? previewHeight : previewSize;
+            float w = baseW * mScale * ICON_OVERLAP_FACTOR;
+            float h = baseH * mScale * ICON_OVERLAP_FACTOR;
+            float radius = Math.min(w, h) * HYPEROS_CORNER_RADIUS_RATIO;
+            float left = basePreviewOffsetX + (baseW - w) / 2f;
+            float top = basePreviewOffsetY + (baseH - h) / 2f;
             mPath.getPath().addRoundRect(
-                    left, top, left + size, top + size, radius, radius, Path.Direction.CW);
-            mPath.setBounds(left, top, left + size, top + size);
+                    left, top, left + w, top + h, radius, radius, Path.Direction.CW);
+            mPath.setBounds(left, top, left + w, top + h);
             mPath.setCornerRadius(radius);
         } else if (mFolderStyle == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
-            float size = previewSize * mScale * ICON_OVERLAP_FACTOR;
-            float radius = size * 0.15f;
-            float offset = (previewSize - size) / 2;
-            float left = basePreviewOffsetX + offset;
-            float top = basePreviewOffsetY + offset;
-            mPath.getPath().addRoundRect(left, top, left + size, top + size, radius, radius, Path.Direction.CW);
-            mPath.setBounds(left, top, left + size, top + size);
+            float baseW = previewWidth > 0 ? previewWidth : previewSize;
+            float baseH = previewHeight > 0 ? previewHeight : previewSize;
+            float w = baseW * mScale * ICON_OVERLAP_FACTOR;
+            float h = baseH * mScale * ICON_OVERLAP_FACTOR;
+            float radius = Math.min(w, h) * 0.15f;
+            float left = basePreviewOffsetX + (baseW - w) / 2f;
+            float top = basePreviewOffsetY + (baseH - h) / 2f;
+            mPath.getPath().addRoundRect(
+                    left, top, left + w, top + h, radius, radius, Path.Direction.CW);
+            mPath.setBounds(left, top, left + w, top + h);
             mPath.setCornerRadius(radius);
         } else {
             float radius = getScaledRadius();
@@ -559,8 +587,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
             }
             // Find the difference in radius so that the clip path remains centered.
             float radiusDifference = radius - getRadius();
-            float offsetX = basePreviewOffsetX - radiusDifference;
-            float offsetY = basePreviewOffsetY - radiusDifference;
+            float baseW = previewWidth > 0 ? previewWidth : previewSize;
+            float baseH = previewHeight > 0 ? previewHeight : previewSize;
+            float offsetX = basePreviewOffsetX + (baseW - previewSize) / 2f - radiusDifference;
+            float offsetY = basePreviewOffsetY + (baseH - previewSize) / 2f - radiusDifference;
             getShape().addToPath(mPath, offsetX, offsetY, radius);
         }
         return mPath;

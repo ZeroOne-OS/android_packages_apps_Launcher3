@@ -22,6 +22,7 @@ import com.android.launcher3.DropTarget.DragObject
 import com.android.launcher3.Launcher
 import com.android.launcher3.dragndrop.DragController
 import com.android.launcher3.dragndrop.DragOptions
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.touch.CustomActionsListener.Companion.ACTION_LAUNCH
@@ -141,6 +142,10 @@ object WorkspaceWidgetCustomActionsListener : CustomActionsListener {
  */
 object WorkspaceItemCustomActionsListener : BaseItemCustomActionsListener() {
     override fun onOpenPopupMenu(target: View, btv: BubbleTextView?) {
+        if (target is FolderIcon) {
+            target.startLongPressAction()
+            return
+        }
         val viewForPopup = btv ?: target
         val tag = viewForPopup.tag as? ItemInfo ?: return
 

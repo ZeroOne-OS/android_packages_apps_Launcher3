@@ -29,14 +29,26 @@ public class HyperOsFolderLayoutRule extends ClippedFolderIconLayoutRule {
     /** Fraction of container width occupied by each primary slot: (1 - 2*0.088 - 0.074) / 2. */
     private static final float ICON_RATIO = (1f - 2f * PADDING_RATIO - GAP_RATIO) / GRID_SIZE;
 
+    private int mAvailableWidth;
+    private int mAvailableHeight;
+
+    public void setAvailableDimensions(int width, int height) {
+        mAvailableWidth = width;
+        mAvailableHeight = height;
+    }
+
     @Override
     public PreviewItemDrawingParams computePreviewItemDrawingParams(int index, int curNumItems,
             PreviewItemDrawingParams params) {
         float totalScale = scaleForItem(curNumItems, 0);
         float iconSizeScaled = mIconSize * totalScale;
+        float availW = mAvailableWidth > 0 ? mAvailableWidth : mAvailableSpace;
+        float availH = mAvailableHeight > 0 ? mAvailableHeight : mAvailableSpace;
         float padding = mAvailableSpace * PADDING_RATIO;
-        float gap = mAvailableSpace * GAP_RATIO;
-        float step = iconSizeScaled + gap;
+        float gapX = Math.max(0f, availW - 2f * padding - GRID_SIZE * iconSizeScaled);
+        float gapY = Math.max(0f, availH - 2f * padding - GRID_SIZE * iconSizeScaled);
+        float stepX = iconSizeScaled + gapX;
+        float stepY = iconSizeScaled + gapY;
 
         int row;
         int col;
@@ -59,8 +71,8 @@ public class HyperOsFolderLayoutRule extends ClippedFolderIconLayoutRule {
             col = GRID_SIZE - 1 - col;
         }
 
-        float transX = padding + col * step;
-        float transY = padding + row * step;
+        float transX = padding + col * stepX;
+        float transY = padding + row * stepY;
 
         if (params == null) {
             params = new PreviewItemDrawingParams(transX, transY, totalScale);

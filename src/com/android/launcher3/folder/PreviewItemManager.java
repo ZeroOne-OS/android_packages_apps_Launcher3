@@ -246,6 +246,8 @@ public class PreviewItemManager {
                     mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
             mIcon.mHyperOsLayoutRule.init(
                     mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
+            mIcon.mHyperOsLayoutRule.setAvailableDimensions(
+                    mIcon.mBackground.previewWidth, mIcon.mBackground.previewHeight);
             updatePreviewItems(false);
         }
     }
@@ -516,8 +518,8 @@ public class PreviewItemManager {
             return false;
         }
 
-        int left = Math.round(mIcon.mBackground.basePreviewOffsetX + params.transX);
-        int top = Math.round(mIcon.mBackground.basePreviewOffsetY + params.transY);
+        int left = Math.round(mIcon.mBackground.getContentOffsetX() + params.transX);
+        int top = Math.round(mIcon.mBackground.getContentOffsetY() + params.transY);
         int size = Math.round(mIntrinsicIconSize * params.scale);
         outBounds.set(left, top, left + size, top + size);
         return size > 0;
@@ -533,15 +535,15 @@ public class PreviewItemManager {
         Path clipPath = bg.getClipPath().getPath();
         float firstPageItemsTransX = 0;
         if (mShouldSlideInFirstPage) {
-            PointF firstPageOffset = new PointF(bg.basePreviewOffsetX + mCurrentPageItemsTransX,
-                    bg.basePreviewOffsetY);
+            PointF firstPageOffset = new PointF(bg.getContentOffsetX() + mCurrentPageItemsTransX,
+                    bg.getContentOffsetY());
             boolean shouldClip = mCurrentPageItemsTransX > mClipThreshold;
             drawParams(canvas, mCurrentPageParams, firstPageOffset, shouldClip, clipPath);
             firstPageItemsTransX = -ITEM_SLIDE_IN_OUT_DISTANCE_PX + mCurrentPageItemsTransX;
         }
 
-        PointF firstPageOffset = new PointF(bg.basePreviewOffsetX + firstPageItemsTransX,
-                bg.basePreviewOffsetY);
+        PointF firstPageOffset = new PointF(bg.getContentOffsetX() + firstPageItemsTransX,
+                bg.getContentOffsetY());
         boolean shouldClipFirstPage = firstPageItemsTransX < -mClipThreshold;
         drawParams(canvas, mFirstPageParams, firstPageOffset, shouldClipFirstPage, clipPath);
         canvas.restoreToCount(saveCount);

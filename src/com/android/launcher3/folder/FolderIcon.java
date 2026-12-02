@@ -34,6 +34,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -89,9 +90,12 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.popup.IconViewController;
 import com.android.launcher3.popup.Poppable;
 import com.android.launcher3.popup.PoppableType;
+import com.android.launcher3.popup.PopupCategory;
 import com.android.launcher3.popup.PopupContainer;
 import com.android.launcher3.popup.PopupContainerWithArrow;
 import com.android.launcher3.popup.SystemShortcut;
+import com.android.launcher3.popup.ui.PopupItem;
+import kotlin.Unit;
 import com.android.launcher3.touch.CustomActionsListener;
 import com.android.launcher3.touch.CustomEventsTouchHandler;
 import com.android.launcher3.touch.CustomTouchDelegate;
@@ -684,8 +688,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         mTmpParams = mPreviewItemManager.computePreviewItemDrawingParams(
                 Math.min(MAX_NUM_ITEMS_IN_PREVIEW, index), curNumItems, mTmpParams);
 
-        mTmpParams.transX += mBackground.basePreviewOffsetX;
-        mTmpParams.transY += mBackground.basePreviewOffsetY;
+        mTmpParams.transX += mBackground.getContentOffsetX();
+        mTmpParams.transY += mBackground.getContentOffsetY();
 
         float intrinsicIconSize = mPreviewItemManager.getIntrinsicIconSize();
         float offsetX = mTmpParams.transX + (mTmpParams.scale * intrinsicIconSize) / 2;
@@ -800,8 +804,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
         text = extractGraphemes(text, 1);
 
-        float cx = mBackground.getOffsetX() + mBackground.previewSize * mBackground.mScale / 2f;
-        float cy = mBackground.getOffsetY() + mBackground.previewSize * mBackground.mScale / 2f;
+        float coverW = (mBackground.previewWidth > 0 ? mBackground.previewWidth : mBackground.previewSize) * mBackground.mScale;
+        float coverH = (mBackground.previewHeight > 0 ? mBackground.previewHeight : mBackground.previewSize) * mBackground.mScale;
+        float cx = mBackground.getOffsetX() + coverW / 2f;
+        float cy = mBackground.getOffsetY() + coverH / 2f;
         float textSize = mBackground.previewSize * mBackground.mScale * 0.45f;
 
         mCoverTextPaint.setTextSize(textSize);
@@ -874,6 +880,59 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
     }
 
+    /**
+     * Computes grid-aligned dimensions for an enlarged 2x2 folder so its 4 outer edges and label
+     * baseline align flush with adjacent 1x1 workspace icons.
+     * outMetrics[0] = previewWidth, outMetrics[1] = previewHeight, outMetrics[2] = topPadding.
+     */
+    void computeEnlargedMetrics(int availWidth, int availHeight, int[] outMetrics) {
+        DeviceProfile dp = mActivity.getDeviceProfile();
+        int iconSize = dp.getWorkspaceProfile().getIconSizePx();
+        int minFolderSize = dp.getFolderProfile().getFolderIconSizePx();
+        Point borderSpace = dp.getWorkspaceProfile().getCellLayoutBorderSpacePx();
+        int borderX = borderSpace != null ? borderSpace.x : 0;
+        int borderY = borderSpace != null ? borderSpace.y : 0;
+
+        int singleCellW = Math.max(iconSize, (availWidth - borderX) / 2);
+        int singleCellH = Math.max(iconSize, (availHeight - borderY) / 2);
+
+        boolean showLabel = mFolderName != null && mFolderName.shouldShowLabel();
+        int labelPadding = dp.getWorkspaceProfile().getIconDrawablePaddingPx();
+        int labelHeight = 0;
+        if (showLabel) {
+            Paint.FontMetrics fm = mFolderName.getPaint().getFontMetrics();
+            labelHeight = (int) Math.ceil(fm.bottom - fm.top);
+        }
+        int labelSpace = showLabel ? (labelPadding + labelHeight) : 0;
+
+        // Horizontal span matching col-0 icon left edge to col-1 icon right edge.
+        int singleIconPadX = Math.max(0, (singleCellW - iconSize) / 2);
+        int alignedWidth = Math.max(minFolderSize, availWidth - 2 * singleIconPadX);
+
+        // Vertical top matching a 1x1 icon in row 0 (ShortcutAndWidgetContainer + BubbleTextView).
+        boolean shouldCenterIcon = dp.getWorkspaceProfile().getIconCenterVertically();
+        int singleIconTop;
+        if (shouldCenterIcon || !showLabel) {
+            int cellHeightPx = iconSize + labelSpace;
+            singleIconTop = Math.max(0, (singleCellH - cellHeightPx) / 2);
+        } else {
+            int cellYPadding = dp.getWorkspaceProfile().getCellYPaddingPx();
+            singleIconTop = cellYPadding >= 0
+                    ? cellYPadding
+                    : Math.max(0, (singleCellH - (iconSize + labelSpace)) / 2);
+        }
+
+        // Vertical span matching row-0 icon top edge to row-1 icon bottom edge.
+        int alignedHeight = Math.max(minFolderSize, singleCellH + borderY + iconSize);
+        if (availHeight > singleIconTop + labelSpace) {
+            alignedHeight = Math.min(alignedHeight, availHeight - singleIconTop - labelSpace);
+        }
+
+        outMetrics[0] = alignedWidth;
+        outMetrics[1] = alignedHeight;
+        outMetrics[2] = singleIconTop;
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         boolean showLabel = mFolderName.shouldShowLabel();
@@ -894,19 +953,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         if (isEnlarged) {
             int availWidth = MeasureSpec.getSize(widthMeasureSpec);
             int availHeight = MeasureSpec.getSize(heightMeasureSpec);
-            int labelSpace = showLabel ? (labelPadding + labelHeight) : 0;
-            float widthFraction = isHyperOsLayout() ? 0.91f : 0.85f;
-            int targetSize = (int) (availWidth * widthFraction);
-            if (availHeight > labelSpace) {
-                targetSize = Math.min(targetSize, availHeight - labelSpace);
-            }
-            int enlargedPreviewSize = Math.max(
-                    mActivity.getDeviceProfile().getFolderProfile().getFolderIconSizePx(),
-                    targetSize);
-            int contentHeight = enlargedPreviewSize + labelSpace;
-            int topPadding = Math.max(0, (availHeight - contentHeight) / 2);
+            int[] metrics = new int[3];
+            computeEnlargedMetrics(availWidth, availHeight, metrics);
+            int alignedHeight = metrics[1];
+            int topPadding = metrics[2];
             setPadding(getPaddingLeft(), topPadding, getPaddingRight(), getPaddingBottom());
-            lp.topMargin = enlargedPreviewSize + labelPadding;
+            lp.topMargin = alignedHeight + labelPadding;
         } else if (shouldCenterIcon || !showLabel) {
             int cellHeightPx = iconSize + (showLabel ? labelPadding + labelHeight : 0);
             setPadding(getPaddingLeft(), Math.max(0, (MeasureSpec.getSize(heightMeasureSpec)
@@ -940,15 +992,47 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         if (openPopup != null) {
             openPopup.close(false);
         }
-        mFolderName.setTag(mInfo);
         PopupContainerWithArrow<Launcher> popup =
                 PopupContainerWithArrow.<Launcher>create(
-                        mFolderName.getContext(), mFolderName, mInfo, true);
+                        getContext(), this, mInfo, true);
+        popup.configureForLauncher(launcher, mInfo);
         List<SystemShortcut<?>> systemShortcuts = launcher.getSupportedShortcuts(mInfo)
-                .map(s -> (SystemShortcut<?>) s.getShortcut(launcher, mInfo, mFolderName))
+                .map(s -> (SystemShortcut<?>) s.getShortcut(launcher, mInfo, this))
                 .filter(s -> s != null)
                 .collect(Collectors.toList());
-        popup.populateAndShowRows(0, systemShortcuts);
+        if (Flags.homeScreenEditImprovements()) {
+            boolean hasRemove = false;
+            for (SystemShortcut<?> shortcut : systemShortcuts) {
+                if (shortcut instanceof SystemShortcut.RemoveApp) {
+                    hasRemove = true;
+                    break;
+                }
+            }
+            if (!hasRemove) {
+                SystemShortcut<?> removeShortcut =
+                        SystemShortcut.REMOVE.getShortcut(launcher, mInfo, this);
+                if (removeShortcut != null) {
+                    systemShortcuts.add(0, removeShortcut);
+                }
+            }
+        }
+        if (Flags.expandableLongPressMenu()) {
+            List<PopupItem> popupItems = new ArrayList<>(systemShortcuts.size());
+            for (SystemShortcut<?> shortcut : systemShortcuts) {
+                final SystemShortcut<?> s = shortcut;
+                popupItems.add(new PopupItem(
+                        s.getIconResId(),
+                        s.getLabelResId(),
+                        () -> {
+                            s.onClick(this);
+                            return Unit.INSTANCE;
+                        },
+                        PopupCategory.SYSTEM_SHORTCUT_FIXED));
+            }
+            popup.showComposePopup(popupItems, 0);
+        } else {
+            popup.populateAndShowRows(0, systemShortcuts);
+        }
         popup.requestFocus();
         return popup.createPreDragCondition();
     }
