@@ -87,7 +87,7 @@ constructor(
     private val closedFolderBlurPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val closedFolderShaderMatrix = Matrix()
     private val closedFolderRect = RectF()
-    private val closedFolderLocation = IntArray(2)
+    private val closedFolderLocation = kotlin.IntArray(2)
     private var closedFolderShaderBitmap: Bitmap? = null
     private val closedFolderRedraw = Runnable { invalidateClosedFolders() }
     private var wallpaperCallbacksRegistered = false
