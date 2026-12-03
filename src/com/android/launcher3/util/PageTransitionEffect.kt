@@ -65,6 +65,11 @@ object PageTransitionEffect {
         val h = page.measuredHeight.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        if (!scrollProgress.isFinite()) {
+            reset(page)
+            return
+        }
+
         val p = scrollProgress.coerceIn(-1f, 1f)
         val absP = abs(p)
         if (effect == DEFAULT || absP < 0.0005f) {
@@ -176,6 +181,11 @@ object PageTransitionEffect {
         val w = page.measuredWidth.toFloat()
         val h = page.measuredHeight.toFloat()
         if (w <= 0f || h <= 0f) return
+
+        if (!overlayProgress.isFinite()) {
+            reset(page)
+            return
+        }
 
         val p = overlayProgress.coerceIn(0f, 1f)
         if (effect == DEFAULT || p < 0.0005f) {
