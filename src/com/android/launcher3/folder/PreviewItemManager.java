@@ -345,7 +345,35 @@ public class PreviewItemManager {
             d.setCallback(mIcon);
             mMiniClusterItems.add(item);
             mMiniClusterDrawables.add(d);
+            loadMiniClusterHighResIcon(item);
         }
+    }
+
+    /**
+     * Mini-cluster icons come from createDrawableForItem, which takes whatever the icon cache
+     * holds. For apps past the first preview page that is often the low-res icon, a tiny blurred
+     * bitmap that reads as a solid color blob. Fetch the desktop icon like setDrawableInternal
+     * does for the main preview items, and swap it in when it arrives.
+     */
+    private void loadMiniClusterHighResIcon(ItemInfo item) {
+        if (!(item instanceof ItemInfoWithIcon info)
+                || !info.getMatchingLookupFlag().isVisuallyLessThan(DESKTOP_ICON_FLAG)) {
+            return;
+        }
+        LauncherAppState.getInstance(mContext).getIconCache().updateIconInBackground(
+                mContext.getMainExecutor(),
+                newInfo -> {
+                    int index = mMiniClusterItems.indexOf(newInfo);
+                    if (index < 0) {
+                        return;
+                    }
+                    Drawable d = createDrawableForItem(newInfo);
+                    if (d != null) {
+                        d.setCallback(mIcon);
+                        mMiniClusterDrawables.set(index, d);
+                        mIcon.invalidate();
+                    }
+                }, info, DESKTOP_ICON_FLAG);
     }
 
     private void drawQuadrantMiniIcons(Canvas canvas, PreviewItemDrawingParams params, PointF offset) {
@@ -705,6 +733,7 @@ public class PreviewItemManager {
                     d.setCallback(mIcon);
                     mMiniClusterDrawables.set(i, d);
                     modified = true;
+                    loadMiniClusterHighResIcon(item);
                 }
             }
         }
