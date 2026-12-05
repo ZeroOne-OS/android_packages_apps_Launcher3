@@ -19,10 +19,8 @@ package com.android.launcher3.folder
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
 import android.content.Context
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.util.FloatProperty
 import android.view.View
 import androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA
@@ -40,10 +38,8 @@ import com.android.launcher3.anim.BouncyAnimations
 import com.android.launcher3.anim.SpringAnimationBuilder
 import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
-import com.android.launcher3.util.FolderStyle
 import com.android.launcher3.util.MultiPropertyFactory
 import com.android.launcher3.util.MultiPropertyFactory.*
-import com.android.launcher3.util.Themes
 
 /** Holder for Animators created from [FolderAnimationSpringBuilderManager] */
 class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
@@ -79,7 +75,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             setupFolder(folder, folderAnimData)
             addFolderScaleAndTranslateAnimators(folder, animatorSet, folderAnimData)
             addClipRevealAnimators(folder, animatorSet, clipRevealData)
-            addAlphaAndColorAnimators(folder, animatorSet, folderAnimData)
+            addAlphaAnimators(folder, animatorSet, folderAnimData)
             addWorkspaceAnimators(
                 folder.context,
                 animatorSet,
@@ -264,40 +260,13 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             )
         }
 
-        private fun addAlphaAndColorAnimators(
+        private fun addAlphaAnimators(
             folder: Folder,
             animatorSet: AnimatorSet,
             animationData: FolderAnimationData,
         ) {
             with(folder) {
-                val folderBackground = folder.background as GradientDrawable
-                // Set up the Folder background.
                 val isOpening = animationData.isOpening
-                val initialColor: Int
-                val finalColor: Int
-                if (FolderStyle.isStyled(context)) {
-                    initialColor = FolderStyle.resolvePreviewFillColor(context)
-                    finalColor = FolderStyle.resolveOpenFillColor(
-                        context,
-                        folder.blurBackgroundHelper.isFolderBlurEnabled(),
-                    )
-                } else {
-                    initialColor = Themes.getAttrColor(context, R.attr.folderPreviewColor)
-                    finalColor = Themes.getAttrColor(context, R.attr.folderBackgroundColor)
-                }
-                folderBackground.mutate()
-                folderBackground.setColor(if (isOpening) initialColor else finalColor)
-                // TODO: convert to spring animation?
-                animatorSet.play(
-                    ObjectAnimator.ofArgb(
-                            folderBackground,
-                            "color",
-                            if (isOpening) initialColor else finalColor,
-                            if (isOpening) finalColor else initialColor,
-                        )
-                        .apply { duration = animationData.defaultDuration.toLong() }
-                )
-
                 val footerAlphaDuration: Int
                 var footerStartDelay = 0
                 val isLargeFolder = folder.itemCount > MAX_NUM_ITEMS_IN_PREVIEW

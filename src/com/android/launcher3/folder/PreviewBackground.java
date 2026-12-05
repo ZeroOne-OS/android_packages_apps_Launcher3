@@ -50,13 +50,14 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
 import com.android.launcher3.celllayout.DelegatedCellDrawing;
 import com.android.launcher3.graphics.PathWrapper;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.util.BlurBackgroundHelper;
-import com.android.launcher3.util.DockStyle;
 import com.android.launcher3.util.FolderStyle;
+import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
 
 /**
@@ -112,7 +113,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
     private boolean mIsHyperOsLayout;
     private boolean mIsHyperOsStyle;
     private boolean mIsGlassSurface;
-    private boolean mIsLightGlassSurface;
+    private boolean mIsLightSurface;
     private BlurBackgroundHelper mBlurBackgroundHelper;
 
     // Drawing / animation configurations
@@ -202,20 +203,18 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
         TypedArray ta = context.getTheme().obtainStyledAttributes(R.styleable.FolderIconPreview);
         mStrokeColor = ta.getColor(R.styleable.FolderIconPreview_folderIconBorderColor, 0);
-        mBgColor = ta.getColor(R.styleable.FolderIconPreview_folderPreviewColor, 0);
         ta.recycle();
+        mIsGlassSurface = FolderStyle.isGlass(context);
+        mIsLightSurface = !Utilities.isDarkTheme(context);
         if (FolderStyle.isStyled(context)) {
-            mBgColor = FolderStyle.resolvePreviewFillColor(context);
-            mIsGlassSurface = FolderStyle.isGlass(context);
-            mIsLightGlassSurface = DockStyle.isLightWallpaper(context);
+            mBgColor = FolderStyle.resolveFillColor(context,
+                    mBlurBackgroundHelper != null && mBlurBackgroundHelper.isFolderBlurEnabled());
         } else if (mIsHyperOsLayout) {
             // Per-folder HyperOS layout selected while global style is Default:
             // render HyperOS smoked frosted glass without forcing a global style change.
-            boolean lightWallpaper = DockStyle.isLightWallpaper(context);
-            mBgColor = lightWallpaper ? 0x66F4F6FA : 0x5E1A1C22;
-            mIsGlassSurface = false;
+            mBgColor = mIsLightSurface ? 0x66F4F6FA : 0x5E1A1C22;
         } else {
-            mIsGlassSurface = false;
+            mBgColor = Themes.getAttrColor(context, R.attr.folderBackgroundColor);
         }
 
         DeviceProfile grid = activity.getDeviceProfile();
@@ -407,7 +406,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 float inset = mStrokeWidth * 0.5f;
                 mPaint.setStyle(Paint.Style.STROKE);
                 mPaint.setStrokeWidth(mStrokeWidth);
-                mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
+                mPaint.setColor(mIsLightSurface ? 0x99FFFFFF : 0x73FFFFFF);
                 canvas.drawRoundRect(
                         left + inset, top + inset,
                         left + w - inset, top + h - inset,
@@ -429,7 +428,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 float inset = mStrokeWidth * 0.5f;
                 mPaint.setStyle(Paint.Style.STROKE);
                 mPaint.setStrokeWidth(mStrokeWidth);
-                mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
+                mPaint.setColor(mIsLightSurface ? 0x99FFFFFF : 0x73FFFFFF);
                 canvas.drawRoundRect(
                         left + inset, top + inset,
                         left + w - inset, top + h - inset,
@@ -441,7 +440,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 float inset = mStrokeWidth * 0.5f;
                 mPaint.setStyle(Paint.Style.STROKE);
                 mPaint.setStrokeWidth(mStrokeWidth);
-                mPaint.setColor(mIsLightGlassSurface ? 0x99FFFFFF : 0x73FFFFFF);
+                mPaint.setColor(mIsLightSurface ? 0x99FFFFFF : 0x73FFFFFF);
                 getShape().drawShape(canvas,
                         getOffsetX() + inset, getOffsetY() + inset,
                         getScaledRadius() - inset, mPaint);

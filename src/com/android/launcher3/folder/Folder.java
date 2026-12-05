@@ -306,6 +306,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mBackground = (GradientDrawable) Objects.requireNonNull(
                 ResourcesCompat.getDrawable(getResources(),
                         R.drawable.round_rect_folder, getContext().getTheme()));
+        mBackground.mutate();
         mBackground.setCallback(this);
         mBoxSelectionHelper = enableWorkspaceSelection()
                 ? new BoxSelectionHelper(mActivityContext, this)
@@ -319,20 +320,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
         mBlurBackgroundHelper =
                 mActivityContext.getActivityComponent().getBlurBackgroundHelper();
-        if (FolderStyle.isStyled(context)) {
-            mBackground.mutate();
-            mBackground.setColor(FolderStyle.resolveOpenFillColor(
-                    context, mBlurBackgroundHelper.isFolderBlurEnabled()));
-            mGlassRim = FolderStyle.isGlass(context)
-                    ? FolderStyle.createOpenGlassRim(context, mBackground.getCornerRadius())
-                    : null;
-        } else {
-            mGlassRim = null;
-        }
-    }
-
-    public BlurBackgroundHelper getBlurBackgroundHelper() {
-        return mBlurBackgroundHelper;
+        mGlassRim = FolderStyle.isGlass(context)
+                ? FolderStyle.createOpenGlassRim(context, mBackground.getCornerRadius())
+                : null;
     }
 
     @Override
@@ -912,6 +902,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private FolderAnimationCreator getFolderAnimationManager() {
+        if (mFolderIcon != null) {
+            mFolderIcon.getPreviewItemManager().recomputePreviewDrawingParams();
+            // Keep the panel fill identical to the icon throughout the transition.
+            mBackground.setColor(mFolderIcon.getFolderBackground().getBgColor());
+        }
         boolean shouldUseSpringMotion = Flags.enableLauncherIconShapes()
                 && Flags.enableExpressiveFolderExpansion();
         if (shouldUseSpringMotion) {

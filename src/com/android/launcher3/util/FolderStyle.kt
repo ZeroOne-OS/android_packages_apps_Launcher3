@@ -117,59 +117,15 @@ object FolderStyle {
     }
 
     /**
-     * Resolves the translucent fill color for an open folder. Follows system light/dark theme so
+     * Resolves the shared fill color for the folder icon and panel. Follows system light/dark theme so
      * folder title & app labels (?attr/folderTextColor) always keep high contrast, while picking
      * up the wallpaper's Monet accent and lifting dark surfaces so they stay legible over #000000.
      */
     @JvmStatic
     @ColorInt
-    fun resolveOpenFillColor(context: Context, blurEnabled: Boolean): Int {
+    fun resolveFillColor(context: Context, blurEnabled: Boolean): Int {
         val style = get(context)
         val lightSurface = !Utilities.isDarkTheme(context)
-        return resolveFillColor(
-            context = context,
-            style = style,
-            lightSurface = lightSurface,
-            blurEnabled = blurEnabled,
-            isPreview = false,
-        )
-    }
-
-    /**
-     * Resolves the translucent fill color for a closed folder icon on the workspace. Follows
-     * wallpaper brightness (like the dock) so the icon badge blends cleanly with the wallpaper.
-     */
-    @JvmStatic
-    @ColorInt
-    fun resolvePreviewFillColor(context: Context): Int {
-        val style = get(context)
-        val lightWallpaper = DockStyle.isLightWallpaper(context)
-        return resolveFillColor(
-            context = context,
-            style = style,
-            lightSurface = lightWallpaper,
-            blurEnabled = false,
-            isPreview = true,
-        )
-    }
-
-    /** Creates the specular glass rim drawable for an open [GLASS] folder. */
-    @JvmStatic
-    fun createOpenGlassRim(context: Context, cornerRadiusPx: Float): DockStyle.GlassRimDrawable =
-        DockStyle.GlassRimDrawable(
-            strokeWidthPx = context.resources.displayMetrics.density * 1f,
-            cornerRadiusPx = cornerRadiusPx,
-            lightWallpaper = !Utilities.isDarkTheme(context),
-        )
-
-    @ColorInt
-    private fun resolveFillColor(
-        context: Context,
-        style: String,
-        lightSurface: Boolean,
-        blurEnabled: Boolean,
-        isPreview: Boolean,
-    ): Int {
         val userOpacity = opacity(context)
         val baseColor: Int
         val baseAlphaPct: Int
@@ -179,7 +135,6 @@ object FolderStyle {
             // clean frosted ice-white on light surfaces, with zero harsh borders.
             baseColor = if (lightSurface) 0xFFF4F6FA.toInt() else 0xFF1A1C22.toInt()
             baseAlphaPct = when {
-                isPreview -> (userOpacity * 0.92f).roundToInt().coerceIn(0, 100)
                 blurEnabled -> userOpacity
                 else -> (userOpacity * 1.40f).roundToInt().coerceIn(0, 100)
             }
@@ -202,7 +157,6 @@ object FolderStyle {
                 )
             }
             baseAlphaPct = when {
-                isPreview -> (userOpacity * 1.15f).roundToInt().coerceIn(0, 100)
                 blurEnabled -> userOpacity
                 else -> (userOpacity * 1.35f).roundToInt().coerceIn(0, 100)
             }
@@ -225,7 +179,6 @@ object FolderStyle {
                 )
             }
             baseAlphaPct = when {
-                isPreview -> (userOpacity * 0.72f).roundToInt().coerceIn(0, 100)
                 blurEnabled -> (userOpacity * 0.6f).roundToInt().coerceIn(0, 100)
                 else -> (userOpacity * 0.85f).roundToInt().coerceIn(0, 100)
             }
@@ -234,4 +187,13 @@ object FolderStyle {
         val alpha = (scaledPct * 255f / 100f).roundToInt().coerceIn(0, 255)
         return ColorUtils.setAlphaComponent(baseColor, alpha)
     }
+
+    /** Creates the specular glass rim drawable for an open [GLASS] folder. */
+    @JvmStatic
+    fun createOpenGlassRim(context: Context, cornerRadiusPx: Float): DockStyle.GlassRimDrawable =
+        DockStyle.GlassRimDrawable(
+            strokeWidthPx = context.resources.displayMetrics.density * 1f,
+            cornerRadiusPx = cornerRadiusPx,
+            lightWallpaper = !Utilities.isDarkTheme(context),
+        )
 }

@@ -51,8 +51,6 @@ import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
-import com.android.launcher3.util.FolderStyle;
-import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.BaseDragLayer;
 
 import java.util.List;
@@ -92,8 +90,6 @@ public class FolderAnimationManager implements FolderAnimationCreator {
     private final PreviewItemDrawingParams mTmpParams = new PreviewItemDrawingParams(0, 0, 0);
     private final FolderGridOrganizer mPreviewVerifier;
 
-    private ObjectAnimator mBgColorAnimator;
-
     private DeviceProfile mDeviceProfile;
 
     public FolderAnimationManager(Folder folder) {
@@ -125,13 +121,6 @@ public class FolderAnimationManager implements FolderAnimationCreator {
     }
 
     /**
-     * Returns the animator that changes the background color.
-     */
-    public ObjectAnimator getBgColorAnimator() {
-        return mBgColorAnimator;
-    }
-
-    /**
      * Prepares the Folder for animating between open / closed states.
      */
     @NonNull
@@ -140,7 +129,6 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         mIsOpening = isOpening;
         final BaseDragLayer.LayoutParams lp =
                 (BaseDragLayer.LayoutParams) mFolder.getLayoutParams();
-        mFolderIcon.getPreviewItemManager().recomputePreviewDrawingParams();
         ClippedFolderIconLayoutRule rule = mFolderIcon.getLayoutRule();
         final List<View> itemsInPreview = getPreviewIconsOnPage(0);
 
@@ -201,21 +189,6 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         final float xDistance = initialX - lp.x;
         final float yDistance = initialY - lp.y;
 
-        // Set up the Folder background.
-        final int initialColor;
-        final int finalColor;
-        if (FolderStyle.isStyled(mContext)) {
-            initialColor = FolderStyle.resolvePreviewFillColor(mContext);
-            finalColor = FolderStyle.resolveOpenFillColor(
-                    mContext, mFolder.getBlurBackgroundHelper().isFolderBlurEnabled());
-        } else {
-            initialColor = Themes.getAttrColor(mContext, R.attr.folderPreviewColor);
-            finalColor = Themes.getAttrColor(mContext, R.attr.folderBackgroundColor);
-        }
-
-        mFolderBackground.mutate();
-        mFolderBackground.setColor(mIsOpening ? initialColor : finalColor);
-
         // Set up the reveal animation that clips the Folder.
         int totalOffsetX = paddingOffsetX + previewItemOffsetX;
         Rect startRect = new Rect(totalOffsetX,
@@ -243,8 +216,6 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             play(a, anim);
         }
 
-        mBgColorAnimator = getAnimator(mFolderBackground, "color", initialColor, finalColor);
-        play(a, mBgColorAnimator);
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
         play(a, getAnimator(mFolder.mContent, getScaleProperty(), initialScale, finalScale));
@@ -544,12 +515,6 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         return mIsOpening
                 ? ObjectAnimator.ofFloat(view, property, v1, v2)
                 : ObjectAnimator.ofFloat(view, property, v2, v1);
-    }
-
-    private ObjectAnimator getAnimator(GradientDrawable drawable, String property, int v1, int v2) {
-        return mIsOpening
-                ? ObjectAnimator.ofArgb(drawable, property, v1, v2)
-                : ObjectAnimator.ofArgb(drawable, property, v2, v1);
     }
 
     /**
