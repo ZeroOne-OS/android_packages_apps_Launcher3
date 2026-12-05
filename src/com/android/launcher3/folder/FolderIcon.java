@@ -99,6 +99,7 @@ import kotlin.Unit;
 import com.android.launcher3.touch.CustomActionsListener;
 import com.android.launcher3.touch.CustomEventsTouchHandler;
 import com.android.launcher3.touch.CustomTouchDelegate;
+import com.android.launcher3.touch.ItemClickHandler;
 import com.android.launcher3.touch.WorkspaceItemCustomActionsListener;
 import com.android.launcher3.util.FolderStyle;
 import com.android.launcher3.util.MultiPropertyFactory;
@@ -1123,6 +1124,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                     WorkspaceItemInfo info = (WorkspaceItemInfo) hitItem;
                     Intent intent = info.getIntent();
                     if (intent != null) {
+                        // Direct launch bypasses ItemClickHandler: give the same tap haptic.
+                        if (mActivity instanceof Launcher launcher) {
+                            ItemClickHandler.vibrateForLaunch(launcher);
+                        }
                         setPreviewItemForAnimation(info);
                         if (mActivity instanceof Launcher launcher
                                 && launcher.supportsAdaptiveIconAnimation(this)

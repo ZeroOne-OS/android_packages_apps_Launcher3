@@ -441,7 +441,7 @@ public class ItemClickHandler {
      * Light click haptic when an icon opens an app or a folder (pref_icon_tap_haptic).
      * VibratorWrapper follows the system touch feedback setting.
      */
-    private static void vibrateForLaunch(Launcher launcher) {
+    public static void vibrateForLaunch(Launcher launcher) {
         if (LauncherPrefs.ICON_TAP_HAPTIC.get(launcher)) {
             VibratorWrapper.INSTANCE.get(launcher).vibrate(
                     VibrationEffect.Composition.PRIMITIVE_CLICK, ICON_TAP_HAPTIC_SCALE,
