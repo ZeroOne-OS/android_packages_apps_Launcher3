@@ -194,6 +194,8 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
                 mSiblingAnimation.addAnimatorListener(floatingIconView);
                 floatingIconView.setOnTargetChangeListener(
                         mSiblingAnimation::onTargetPositionChanged);
+                // Keep the closing icon flight alive if the user immediately taps another app.
+                floatingIconView.setFinishOnTouchDown(false);
                 floatingIconView.setFastFinishRunnable(mSiblingAnimation::end);
             }
 

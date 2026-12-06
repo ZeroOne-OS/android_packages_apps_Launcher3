@@ -517,6 +517,11 @@ public class FloatingIconView extends FrameLayout implements
         }
     }
 
+    /** Keep the icon renderer alive during a parallel home/app launch. */
+    public void setFinishOnTouchDown(boolean finishOnTouchDown) {
+        mListenerView.setCloseOnTouchDown(finishOnTouchDown);
+    }
+
     /**
      * Sets a runnable that is called after a call to {@link #fastFinish()}.
      */
@@ -793,6 +798,7 @@ public class FloatingIconView extends FrameLayout implements
         mIsOpening = false;
         mPositionOut = null;
         mListenerView.setListener(null);
+        mListenerView.setCloseOnTouchDown(true);
         if (mOriginalIcon instanceof FolderIcon folderIcon) {
             folderIcon.clearPreviewItemForAnimation();
         }

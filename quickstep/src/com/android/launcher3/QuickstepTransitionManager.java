@@ -59,7 +59,6 @@ import static com.android.launcher3.taskbar.TaskbarStashController.TASKBAR_STASH
 import static com.android.launcher3.testing.shared.TestProtocol.WALLPAPER_OPEN_ANIMATION_FINISHED_MESSAGE;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE;
-import static com.android.launcher3.util.window.RefreshRateTracker.getSingleFrameMs;
 import static com.android.launcher3.views.FloatingIconView.SHAPE_PROGRESS_DURATION;
 import static com.android.quickstep.TaskViewUtils.findTaskViewToLaunch;
 import static com.android.quickstep.util.AnimUtils.clampToDuration;
@@ -79,16 +78,25 @@ import android.app.WindowConfiguration;
 import android.app.role.RoleManager;
 import android.content.ComponentName;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.IRemoteCallback;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -96,12 +104,14 @@ import android.util.FloatProperty;
 import android.util.Log;
 import android.util.Pair;
 import android.util.Size;
+import android.util.TypedValue;
 import android.view.IRemoteAnimationFinishedCallback;
 import android.view.RemoteAnimationAdapter;
 import android.view.RemoteAnimationDefinition;
 import android.view.RemoteAnimationTarget;
 import android.view.SurfaceControl;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewRootImpl;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
@@ -308,6 +318,291 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     private HomeVisibilityState.VisibilityChangeListener mHomeVisibilityChangeListener;
 
+    private LaunchPreview mImmediatePreview;
+    private long mPreviewJoinMs;
+
+    /**
+     * Give icon taps their first animated frame immediately without waiting for WindowManager
+     * to allocate and hand back the opening app surface, then hand off seamlessly once it arrives.
+     */
+    public void beginImmediateAppLaunch(View source, ItemInfo item) {
+        if (!(source instanceof BubbleTextView icon) || item == null
+                || item.itemType != LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
+                || item.shouldUseBackgroundAnimation() || icon.getIcon() == null
+                || !source.isAttachedToWindow() || mLauncher.isInMultiWindowMode()
+                || mLauncher.shouldShowHomeBehindDesktop()
+                || mLauncher.isInState(OVERVIEW)
+                || !ValueAnimator.areAnimatorsEnabled()
+                || RemoveAnimationSettingsTracker.INSTANCE.get(mLauncher)
+                        .isRemoveAnimationEnabled()) {
+            return;
+        }
+        PowerManager pm = mLauncher.getSystemService(PowerManager.class);
+        if (pm != null && !pm.isInteractive()) {
+            return;
+        }
+        if (mImmediatePreview != null && mImmediatePreview.source == source
+                && mImmediatePreview.item == item) {
+            return;
+        }
+        cancelImmediateAppLaunch();
+        if (!(mDragLayer.getParent() instanceof ViewGroup root)
+                || root.getWidth() == 0 || root.getHeight() == 0) {
+            return;
+        }
+        LaunchPreview preview = tryCreateLaunchPreview(root, icon, item);
+        if (preview != null) {
+            mImmediatePreview = preview;
+            preview.start();
+        }
+    }
+
+    private @Nullable LaunchPreview tryCreateLaunchPreview(ViewGroup root,
+            BubbleTextView source, ItemInfo item) {
+        Rect local = new Rect();
+        source.getIconBounds(local);
+        RectF iconBounds = new RectF();
+        Utilities.getBoundsForViewInDragLayer(mDragLayer, source, local,
+                false, null, iconBounds);
+        if (iconBounds.width() <= 0f || iconBounds.height() <= 0f) {
+            return null;
+        }
+        return new LaunchPreview(root, source, item, iconBounds);
+    }
+
+    public void cancelImmediateAppLaunch() {
+        if (mImmediatePreview != null) {
+            mImmediatePreview.remove();
+        }
+    }
+
+    public void cancelImmediateAppLaunch(View source) {
+        if (mImmediatePreview != null && mImmediatePreview.source == source) {
+            mImmediatePreview.remove();
+        }
+    }
+
+    /**
+     * Lightweight non-interactive overlay that starts expanding from the tapped icon at t=0
+     * using the exact same AppOpenStyle curves and AnimOpenProperties geometry as
+     * {@link #getOpeningWindowAnimators}, then hands off cleanly once WM's surface arrives.
+     */
+    private final class LaunchPreview extends View {
+        final BubbleTextView source;
+        final ItemInfo item;
+        final ViewGroup root;
+        final RectF iconBounds = new RectF();
+        final RectF frame = new RectF();
+        final Rect drawableBounds = new Rect();
+        final Rect predictedScreenBounds = new Rect();
+        final float endRadius = getWindowCornerRadius(mLauncher);
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Drawable logo;
+        final AnimOpenProperties properties;
+        final Interpolator mainInterp;
+        final Interpolator xInterp;
+        final long durationMs;
+        final float originalAlpha;
+        final long startedUptimeMs = SystemClock.uptimeMillis();
+        final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        final Runnable timeout = this::remove;
+        float progress;
+        boolean removed;
+        boolean handedOff;
+
+        private LaunchPreview(ViewGroup root, BubbleTextView source, ItemInfo item,
+                RectF boundsInDragLayer) {
+            super(mLauncher);
+            this.root = root;
+            this.source = source;
+            this.item = item;
+            this.originalAlpha = source.getAlpha();
+
+            int[] dragLocation = new int[2];
+            int[] rootLocation = new int[2];
+            mDragLayer.getLocationOnScreen(dragLocation);
+            root.getLocationOnScreen(rootLocation);
+            iconBounds.set(boundsInDragLayer);
+            iconBounds.offset(dragLocation[0] - rootLocation[0],
+                    dragLocation[1] - rootLocation[1]);
+
+            Rect target = new Rect(0, 0, root.getWidth(), root.getHeight());
+            if (mDeviceProfile.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent()
+                    && mDeviceProfile.getTaskbarProfile().isTaskbarPresentInApps()
+                    && !isTransientTaskbar()) {
+                int bottom = mSystemUiProxy.getHomeVisibilityState().getNavbarInsetPosition()
+                        - rootLocation[1];
+                if (bottom > 0) {
+                    target.bottom = Math.min(target.bottom, bottom);
+                }
+            }
+            predictedScreenBounds.set(target);
+            predictedScreenBounds.offset(rootLocation[0], rootLocation[1]);
+
+            properties = new AnimOpenProperties(getResources(), target, iconBounds,
+                    source, 0, 0, false, false);
+
+            Drawable iconDrawable = source.getIcon();
+            Drawable.ConstantState state = iconDrawable.getConstantState();
+            logo = state == null ? iconDrawable : state.newDrawable(getResources()).mutate();
+            fill.setColor(extractIconBackgroundColor(logo));
+
+            AppOpenStyle.Spec openSpec = AppOpenStyle.spec(mLauncher);
+            durationMs = openSpec.getDurationMs();
+            mainInterp = openSpec.getMainInterpolator() != null
+                    ? openSpec.getMainInterpolator() : mOpeningInterpolator;
+            xInterp = openSpec.getXInterpolator() != null
+                    ? openSpec.getXInterpolator() : mOpeningXInterpolator;
+
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setClickable(false);
+            animator.setDuration(durationMs);
+            animator.setInterpolator(LINEAR);
+            animator.addUpdateListener(a -> {
+                if (removed) return;
+                progress = (float) a.getAnimatedValue();
+                invalidate();
+            });
+        }
+
+        private int extractIconBackgroundColor(Drawable icon) {
+            if (icon instanceof AdaptiveIconDrawable adaptive) {
+                Drawable bg = adaptive.getBackground();
+                if (bg instanceof ColorDrawable cd) {
+                    int c = cd.getColor();
+                    if (Color.alpha(c) == 0xff) {
+                        return c;
+                    }
+                }
+            }
+            // Fallback: theme window background if icon has no opaque background layer.
+            TypedValue tv = new TypedValue();
+            int fallback = Utilities.isDarkTheme(mLauncher) ? 0xff121212 : 0xfffafafa;
+            if (mLauncher.getTheme().resolveAttribute(android.R.attr.colorBackground, tv, true)
+                    && tv.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                    && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                fallback = tv.data | 0xff000000;
+            }
+            // Software 32x32 sample avoids GPU readback stalls on the tap frame.
+            final int size = 32;
+            Rect savedBounds = new Rect(icon.getBounds());
+            Bitmap bitmap = null;
+            try {
+                bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bitmap);
+                icon.setBounds(0, 0, size, size);
+                icon.draw(canvas);
+                for (int y = 2; y < size / 2; y++) {
+                    int px = bitmap.getPixel(size / 2, y);
+                    if (Color.alpha(px) == 0xff) {
+                        int inner = bitmap.getPixel(size / 2, Math.min(size - 1, y + 2));
+                        return (Color.alpha(inner) == 0xff ? inner : px) | 0xff000000;
+                    }
+                }
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Launch preview: icon color unavailable", e);
+            } finally {
+                if (bitmap != null) bitmap.recycle();
+                icon.setBounds(savedBounds);
+            }
+            return fallback;
+        }
+
+        void start() {
+            layout(0, 0, root.getWidth(), root.getHeight());
+            root.getOverlay().add(this);
+            source.setAlpha(0f);
+            animator.start();
+            postDelayed(timeout, Math.max(500L, durationMs + 200L));
+        }
+
+        long elapsed() {
+            long playTime = animator.getCurrentPlayTime();
+            if (playTime > 0L) return playTime;
+            return Math.max(0L, SystemClock.uptimeMillis() - startedUptimeMs);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (removed) return;
+            float tx = xInterp.getInterpolation(progress);
+            float ty = mainInterp.getInterpolation(progress);
+            float iconScale = Utilities.mapRange(ty, properties.initialAppIconScale,
+                    properties.finalAppIconScale);
+            float cropWidth = Utilities.mapRange(ty, properties.cropWidthStart,
+                    properties.cropWidthEnd);
+            float cropHeight = Utilities.mapRange(ty, properties.cropHeightStart,
+                    properties.cropHeightEnd);
+            float scale = Math.min(1f, Math.max(
+                    iconBounds.width() * iconScale / cropWidth,
+                    iconBounds.height() * iconScale / cropHeight));
+            float cx = iconBounds.centerX() + properties.dX * tx;
+            float cy = iconBounds.centerY() + properties.dY * ty;
+            float width = cropWidth * scale;
+            float height = cropHeight * scale;
+            frame.set(cx - width / 2f, cy - height / 2f, cx + width / 2f, cy + height / 2f);
+
+            float startRadius = supportsRoundedCornersOnWindows(getResources())
+                    ? Math.max(properties.cropWidthStart, properties.cropHeightStart) / 2f
+                    : 0f;
+            float radius = Utilities.mapRange(ty, startRadius, endRadius) * scale;
+            fill.setAlpha(Math.round(255f * Math.min(1f, progress * 8f)));
+            canvas.drawRoundRect(frame, radius, radius, fill);
+
+            float logoSize = Math.min(Math.min(width, height), iconBounds.width() * 1.45f);
+            drawableBounds.set(logo.getBounds());
+            logo.setBounds(
+                    Math.round(cx - logoSize / 2f),
+                    Math.round(cy - logoSize / 2f),
+                    Math.round(cx + logoSize / 2f),
+                    Math.round(cy + logoSize / 2f));
+            logo.draw(canvas);
+            logo.setBounds(drawableBounds);
+        }
+
+        boolean matchesWindow(AnimatedSurface[] surfaces) {
+            Rect actual = getWindowTargetBounds(surfaces, 0);
+            for (AnimatedSurface surface : surfaces) {
+                if (!AnimatedSurfaceUtils.isOpening(surface)) continue;
+                if (shouldCropToInset(surface)) {
+                    actual.bottom = Math.min(actual.bottom,
+                            mSystemUiProxy.getHomeVisibilityState().getNavbarInsetPosition());
+                }
+                break;
+            }
+            return actual.equals(predictedScreenBounds);
+        }
+
+        void handOff() {
+            if (removed || handedOff) return;
+            handedOff = true;
+            removeCallbacks(timeout);
+            animator.cancel();
+            source.setAlpha(originalAlpha);
+            // Allow the first surface transaction to reach RenderThread before fading out.
+            postOnAnimation(() -> {
+                if (!removed) {
+                    animate().alpha(0f).setDuration(64).withEndAction(this::remove).start();
+                }
+            });
+        }
+
+        void remove() {
+            if (removed) return;
+            removed = true;
+            removeCallbacks(timeout);
+            animator.cancel();
+            animate().cancel();
+            root.getOverlay().remove(this);
+            if (source.getAlpha() == 0f) {
+                source.setAlpha(originalAlpha);
+            }
+            if (mImmediatePreview == this) {
+                mImmediatePreview = null;
+            }
+        }
+    }
+
     public QuickstepTransitionManager(QuickstepLauncher launcher) {
         mLauncher = launcher;
         mDragLayer = mLauncher.getDragLayer();
@@ -376,6 +671,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     @Override
     public void onDeviceProfileChanged(DeviceProfile dp) {
+        cancelImmediateAppLaunch();
         mDeviceProfile = dp;
     }
 
@@ -429,6 +725,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     public ActivityOptionsWrapper getActivityLaunchOptions(View v, ItemInfo itemInfo) {
         boolean fromRecents = isLaunchingFromRecents(v, null /* targets */);
         RunnableList onEndCallback = new RunnableList();
+        LaunchPreview preview = mImmediatePreview != null && mImmediatePreview.source == v
+                ? mImmediatePreview : null;
+        if (preview != null) {
+            onEndCallback.add(preview::remove);
+        }
 
         // Handle the case where an already visible task is launched which results in no transition
         TaskRestartedDuringLaunchListener restartedListener =
@@ -627,14 +928,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // before our internal listeners.
         mLauncher.getStateManager().setCurrentAnimation(anim);
 
-        // Note: the targetBounds are relative to the launcher
-        int startDelay = getSingleFrameMs(mLauncher);
+        // Note: the targetBounds are relative to the launcher.
+        // Start immediately with the first available app surface without holding an extra frame.
+        int startDelay = 0;
         Animator windowAnimator = getOpeningWindowAnimators(
                 v, appSurfaces, wallpaperSurfaces, nonAppSurfaces, launcherClosing);
         windowAnimator.setStartDelay(startDelay);
         anim.play(windowAnimator);
         if (launcherClosing) {
-            // Delay animation by a frame to avoid jank.
             Pair<AnimatorSet, Runnable> launcherContentAnimator =
                     getLauncherContentAnimator(true /* isAppOpening */, startDelay, false);
             anim.play(launcherContentAnimator.first);
@@ -940,6 +1241,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         : mLauncher.getTaskbarInteractor().findMatchingAsyncView(v),
                 null /* fadeOutView */, !appTargetsAreTranslucent, launcherIconBounds,
                 true /* isOpening */);
+        // Prevent a second tap from prematurely recycling the icon while opening owns it.
+        floatingView.setFinishOnTouchDown(false);
         Rect crop = new Rect();
         Rect closingTargetCrop = new Rect();
         Matrix matrix = new Matrix();
@@ -1225,7 +1528,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (appTargetsAreTranslucent || !launcherClosing) {
             animatorSet.play(appAnimator);
         } else {
-            animatorSet.playTogether(appAnimator, getBackgroundAnimator());
+            Animator background = getBackgroundAnimator();
+            if (mPreviewJoinMs > 0L) {
+                background.setStartDelay(mPreviewJoinMs);
+            }
+            animatorSet.playTogether(appAnimator, background);
         }
         return animatorSet;
     }
@@ -1610,6 +1917,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     }
 
     public void onActivityDestroyed() {
+        cancelImmediateAppLaunch();
         mCleanupTask.executeAllAndDestroy();
         unregisterRemoteAnimations();
         unregisterRemoteTransitions();
@@ -1838,6 +2146,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (floatingIconView != null) {
             anim.addAnimatorListener(floatingIconView);
             floatingIconView.setOnTargetChangeListener(anim::onTargetPositionChanged);
+            // Keep closing icon flights alive if the user immediately taps another app.
+            floatingIconView.setFinishOnTouchDown(false);
             floatingIconView.setFastFinishRunnable(anim::end);
             FloatingIconView finalFloatingIconView = floatingIconView;
 
@@ -2310,10 +2620,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         private final View mV;
         private final RunnableList mOnEndCallback;
+        private final LaunchPreview mPreview;
 
         AppLaunchAnimationRunner(View v, RunnableList onEndCallback) {
             mV = v;
             mOnEndCallback = onEndCallback;
+            mPreview = mImmediatePreview != null && mImmediatePreview.source == v
+                    ? mImmediatePreview : null;
         }
 
         @Override
@@ -2332,6 +2645,16 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     launcherIsASurfaceWithMode(appSurfaces, AnimatedSurface.Mode.CLOSING);
             final boolean launchingFromWidget = mV instanceof LauncherAppWidgetHostView;
             final boolean launchingFromRecents = isLaunchingFromRecents(mV, appSurfaces);
+            final boolean continuePreview = mPreview != null && !mPreview.removed
+                    && !launchingFromWidget && !launchingFromRecents
+                    && getRotationChange(appSurfaces) == 0
+                    && !areAllSurfacesTranslucent(appSurfaces)
+                    && mPreview.matchesWindow(appSurfaces);
+            if (mPreview != null && !continuePreview) {
+                mPreview.remove();
+            }
+            final long joinMs = continuePreview ? mPreview.elapsed() : 0L;
+            mPreviewJoinMs = joinMs;
             final boolean skipFirstFrame;
             if (launchingFromWidget) {
                 composeWidgetLaunchAnimator(anim, (LauncherAppWidgetHostView) mV, appSurfaces,
@@ -2346,8 +2669,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 composeIconLaunchAnimator(anim, mV, appSurfaces, wallpaperSurfaces, nonAppSurfaces,
                         launcherClosing);
                 addCujInstrumentation(anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_ICON);
-                skipFirstFrame = false;
+                skipFirstFrame = true;
             }
+            mPreviewJoinMs = 0L;
 
             if (launcherClosing) {
                 anim.addListener(mForceInvisibleListener);
@@ -2371,6 +2695,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             result.setAnimation(anim, mLauncher, mOnEndCallback::executeAllAndDestroy,
                     skipFirstFrame);
+            if (continuePreview && anim.isStarted()) {
+                // Continue seamlessly from the preview's current timestamp instead of replaying.
+                anim.setCurrentPlayTime(Math.min(joinMs,
+                        Math.max(0L, anim.getTotalDuration() - 16L)));
+                mPreview.handOff();
+            }
             // If app launch animation is started and TaskbarAsyncAnimator is returned (meaning
             // taskbar stash animation will be played on taskbar's ui thread), launcher needs to
             // explicitly trigger taskbar stash animation from main thread.
@@ -2381,6 +2711,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         @Override
         public void onAnimationCancelled() {
+            if (mPreview != null) {
+                mPreview.remove();
+            }
             mOnEndCallback.executeAllAndDestroy();
         }
     }

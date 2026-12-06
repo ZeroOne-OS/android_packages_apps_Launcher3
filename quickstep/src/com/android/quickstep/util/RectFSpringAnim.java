@@ -241,7 +241,8 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         float endX = mTargetRect.centerX();
         float startY = mCurrentY;
         float endY = getTrackedYFromRect(mTargetRect);
-        float minVisibleChange = Math.abs(1f / mStartRect.height());
+        float startHeight = Math.max(1f, mStartRect.height());
+        float minVisibleChange = Math.abs(1f / startHeight);
 
         // We want the actual initial velocity to never dip below the minimum, and to taper off
         // once it's above the soft cap so that we can prevent the window from flying off
@@ -250,6 +251,14 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 xVelocityPxPerS, sCachedMinVelocityXPxPerS, sCachedMaxVelocityXPxPerS, sCachedFallOffFactor);
         yVelocityPxPerS = adjustVelocity(
                 yVelocityPxPerS, sCachedMinVelocityYPxPerS, sCachedMaxVelocityYPxPerS, sCachedFallOffFactor);
+
+        // Turn the closing window home immediately without overshooting along an opposing swipe.
+        if ((endX - startX) * xVelocityPxPerS < 0) {
+            xVelocityPxPerS *= 0.25f;
+        }
+        if ((endY - startY) * yVelocityPxPerS < 0) {
+            yVelocityPxPerS = 0f;
+        }
 
         mRectXSpring =
                 new SpringAnimation(this, RECT_CENTER_X)
@@ -272,13 +281,25 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                         .setStartVelocity(yVelocityPxPerS)
                         .addEndListener(onYEndListener);
 
+        // Keep the closing window shrinking decisively from finger-lift even on gentle swipes,
+        // normalized against display size so both icons and wide widgets scale smoothly.
+        float displayW = Math.max(1f, context.getResources().getDisplayMetrics().widthPixels);
+        float displayH = Math.max(1f, context.getResources().getDisplayMetrics().heightPixels);
+        float spanRatio = Math.max(
+                (mStartRect.width() - mTargetRect.width()) / displayW,
+                (mStartRect.height() - mTargetRect.height()) / displayH);
+        float minFlight = spanRatio > 0.05f ? (2.4f / spanRatio) : 0f;
+        float swipeScaleVelocity = -velocityPxPerMs.y * 1000f / startHeight;
+        float scaleVelocity = Utilities.boundToRange(
+                Math.max(minFlight, swipeScaleVelocity), 0f, 11f);
+
         mRectScaleAnim =
                 new SpringAnimation(this, RECT_SCALE_PROGRESS)
                         .setSpring(
                                 new SpringForce(1f)
                                         .setStiffness(mRectStiffness)
                                         .setDampingRatio(sCachedDampingZ))
-                        .setStartVelocity(velocityPxPerMs.y * minVisibleChange)
+                        .setStartVelocity(scaleVelocity)
                         .setMaxValue(1f)
                         .setMinimumVisibleChange(minVisibleChange)
                         .addEndListener((animation, canceled, value, velocity) -> {

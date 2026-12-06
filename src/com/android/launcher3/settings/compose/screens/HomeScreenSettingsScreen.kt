@@ -120,7 +120,7 @@ fun HomeScreenSettingsScreen(
     var wallpaperCarousel by rememberBooleanPref("pref_wallpaper_carousel", true)
     var carouselLockscreen by rememberBooleanPref("pref_wallpaper_carousel_lockscreen", true)
     var wallpaperScrolling by rememberBooleanPref("pref_allow_wallpaper_scrolling", false)
-    var wallpaperZooming by rememberBooleanPref("pref_allow_wallpaper_zooming", false)
+    var wallpaperZooming by rememberBooleanPref("pref_allow_wallpaper_zooming", true)
     var shortParallax by rememberBooleanPref("pref_short_parallax", false)
     var singlePageCenter by rememberBooleanPref("pref_single_page_center", false)
 
