@@ -715,11 +715,16 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mBackgroundIsVisible = true;
             if (visible || !handled) {
                 mPreviewItemForAnimation = null;
+                if (visible) {
+                    mPreviewItemManager.clearAllHiddenItems();
+                }
                 invalidate();
             }
             if (handled) {
                 return;
             }
+        } else if (visible) {
+            mPreviewItemManager.clearAllHiddenItems();
         }
         mBackgroundIsVisible = visible;
         invalidate();
@@ -739,19 +744,26 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     public boolean setPreviewItemForAnimation(Predicate<ItemInfo> matcher) {
         ItemInfo item = mPreviewItemManager.getVisibleItem(matcher);
+        if (mPreviewItemForAnimation != null && mPreviewItemForAnimation != item) {
+            mPreviewItemManager.setItemHidden(mPreviewItemForAnimation, false);
+        }
         mPreviewItemForAnimation = item;
         return item != null;
     }
 
     public void setPreviewItemForAnimation(@Nullable ItemInfo item) {
-        mPreviewItemForAnimation =
-                item != null && mPreviewItemManager.isItemInPreview(item) ? item : null;
+        ItemInfo next = item != null && mPreviewItemManager.isItemInPreview(item) ? item : null;
+        if (mPreviewItemForAnimation != null && mPreviewItemForAnimation != next) {
+            mPreviewItemManager.setItemHidden(mPreviewItemForAnimation, false);
+        }
+        mPreviewItemForAnimation = next;
     }
 
     public void clearPreviewItemForAnimation() {
         if (mPreviewItemForAnimation != null) {
             mPreviewItemManager.setItemHidden(mPreviewItemForAnimation, false);
         }
+        mPreviewItemManager.clearAllHiddenItems();
         mBackgroundIsVisible = true;
         mPreviewItemForAnimation = null;
     }
@@ -1137,6 +1149,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                         RunnableList result = mActivity.startActivitySafely(this, intent, info);
                         if (result == null) {
                             clearPreviewItemForAnimation();
+                        } else {
+                            result.add(this::clearPreviewItemForAnimation);
                         }
                         return true;
                     }

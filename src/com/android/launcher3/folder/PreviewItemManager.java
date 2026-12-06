@@ -147,16 +147,17 @@ public class PreviewItemManager {
 
     @Nullable
     public ItemInfo getVisibleItem(Predicate<ItemInfo> matcher) {
-        PreviewItemDrawingParams params = findVisibleItemParams(matcher);
+        PreviewItemDrawingParams params = findItemParams(matcher, true /* includeHidden */);
         return params == null ? null : params.item;
     }
 
     public boolean isItemInPreview(ItemInfo item) {
-        return findVisibleItemParams(candidate -> candidate == item) != null;
+        return findItemParams(candidate -> candidate == item, true /* includeHidden */) != null;
     }
 
     public boolean getPreviewItemBounds(ItemInfo item, Rect outBounds) {
-        PreviewItemDrawingParams params = findVisibleItemParams(candidate -> candidate == item);
+        PreviewItemDrawingParams params = findItemParams(candidate -> candidate == item,
+                true /* includeHidden */);
         if (params == null) {
             outBounds.setEmpty();
             return false;
@@ -175,6 +176,27 @@ public class PreviewItemManager {
             onParamsChanged();
         }
         return true;
+    }
+
+    public void clearAllHiddenItems() {
+        boolean changed = false;
+        for (int i = 0; i < mFirstPageParams.size(); i++) {
+            PreviewItemDrawingParams params = mFirstPageParams.get(i);
+            if (params.hidden) {
+                params.hidden = false;
+                changed = true;
+            }
+        }
+        for (int i = 0; i < mCurrentPageParams.size(); i++) {
+            PreviewItemDrawingParams params = mCurrentPageParams.get(i);
+            if (params.hidden) {
+                params.hidden = false;
+                changed = true;
+            }
+        }
+        if (changed) {
+            onParamsChanged();
+        }
     }
 
     /**
@@ -501,11 +523,6 @@ public class PreviewItemManager {
             }
         }
         return null;
-    }
-
-    @Nullable
-    private PreviewItemDrawingParams findVisibleItemParams(Predicate<ItemInfo> matcher) {
-        return findItemParams(matcher, false /* includeHidden */);
     }
 
     private boolean shouldIncludeInPreviewLookup(PreviewItemDrawingParams params,
