@@ -45,6 +45,7 @@ import com.android.quickstep.recents.data.RecentTasksKeysDataSource
 import com.android.quickstep.util.AxSandboxState
 import com.android.quickstep.util.DesktopTask
 import com.android.quickstep.util.GroupTask
+import com.android.quickstep.util.RecentsUserLockState
 import com.android.quickstep.util.SingleTask
 import com.android.quickstep.util.SplitTask
 import com.android.systemui.shared.recents.model.Task
@@ -284,7 +285,7 @@ constructor(
                 override fun get(key: Int): Boolean {
                     if (!enableLaterIsLockedCheck() && indexOfKey(key) < 0) {
                         // Fill the cached locked state as we fetch
-                        put(key, keyguardManager?.isDeviceLocked(key) == true)
+                        put(key, RecentsUserLockState.isUserLocked(keyguardManager, key))
                         Log.d(TAG, "loadTasksInBackground - isDeviceLocked($key): ${get(key)}")
                     }
                     return super.get(key)
