@@ -15,7 +15,7 @@
     android:orientation="horizontal"
     android:clickable="true"
     android:focusable="true"
-    android:contentDescription="@string/zl_dock_search_pill_label">
+    android:contentDescription="@string/zl_dock_search_google_label">
 
     <ImageView
         android:id="@+id/dock_search_pill_icon"
@@ -23,7 +23,7 @@
         android:layout_height="16dp"
         android:layout_marginEnd="6dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/ic_allapps_search" />
+        android:src="@drawable/ic_super_g_themed_revamped" />
 
     <TextView
         android:id="@+id/dock_search_pill_label"

@@ -115,6 +115,8 @@
     <string name="zl_home_music_search_summary">Penelusuran lagu cepat di bilah dok</string>
     <string name="zl_home_dock">Dok</string>
     <string name="zl_dock_search_pill_label">Cari</string>
+    <string name="zl_dock_search_google_label">Cari di Google</string>
+    <string name="zl_dock_search_apps_label">Cari aplikasi</string>
     <string name="zl_home_dock_style">Gaya dok &amp; penelusuran</string>
     <string name="zl_home_dock_style_summary">Pilih antara dok standar, Glass, atau blur buram iOS 18</string>
     <string name="zl_home_dock_style_default">Default</string>

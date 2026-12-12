@@ -116,6 +116,8 @@
     <string name="zl_home_music_search_summary">Quick sound search on dock bar</string>
     <string name="zl_home_dock">Dock</string>
     <string name="zl_dock_search_pill_label">Search</string>
+    <string name="zl_dock_search_google_label">Search on Google</string>
+    <string name="zl_dock_search_apps_label">Search apps</string>
     <string name="zl_home_dock_style">Dock &amp; search style</string>
     <string name="zl_home_dock_style_summary">Choose between the stock dock, Liquid Glass, or iOS 18 frosted blur</string>
     <string name="zl_home_dock_style_default">Default</string>

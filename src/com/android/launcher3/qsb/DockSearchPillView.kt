@@ -6,12 +6,14 @@
 package com.android.launcher3.qsb
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.Reorderable
 import com.android.launcher3.util.DockStyle
@@ -30,6 +32,9 @@ class DockSearchPillView @JvmOverloads constructor(
     private val translateDelegate = MultiTranslateDelegate(this)
     private var scaleForReorderBounce = 1f
     private var pressed = false
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == QsbLayout.PREF_DOCK_SEARCH_LAUNCHER) refreshSearchAppearance()
+    }
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -43,6 +48,30 @@ class DockSearchPillView @JvmOverloads constructor(
         setOnClickListener {
             QsbLayout.openSearch(context)
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        LauncherPrefs.getPrefs(context).registerOnSharedPreferenceChangeListener(prefListener)
+        refreshSearchAppearance()
+    }
+
+    override fun onDetachedFromWindow() {
+        LauncherPrefs.getPrefs(context).unregisterOnSharedPreferenceChangeListener(prefListener)
+        super.onDetachedFromWindow()
+    }
+
+    private fun refreshSearchAppearance() {
+        val drawer = QsbLayout.usesDrawerSearch(context)
+        val label =
+            if (drawer) R.string.zl_dock_search_apps_label else R.string.zl_dock_search_pill_label
+        contentDescription = resources.getText(
+            if (drawer) R.string.zl_dock_search_apps_label else R.string.zl_dock_search_google_label
+        )
+        findViewById<TextView>(R.id.dock_search_pill_label).setText(label)
+        findViewById<ImageView>(R.id.dock_search_pill_icon).setImageResource(
+            if (drawer) R.drawable.ic_allapps_search else R.drawable.ic_super_g_themed_revamped
+        )
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

@@ -59,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.qsb.QsbLayout
 import com.android.launcher3.util.AppOpenStyle
 import com.android.launcher3.util.DockStyle
 import com.android.launcher3.util.FolderStyle
@@ -137,7 +138,10 @@ fun HomeScreenSettingsScreen(
 
     var minusOne by rememberBooleanPref("pref_enable_minus_one", true)
     var dockSearch by rememberBooleanPref("pref_dock_search", true)
-    var dockSearchLauncher by rememberBooleanPref("pref_dock_search_launcher", true)
+    var dockSearchLauncher by rememberBooleanPref(
+        QsbLayout.PREF_DOCK_SEARCH_LAUNCHER,
+        QsbLayout.PREF_DOCK_SEARCH_LAUNCHER_DEFAULT,
+    )
     var qsbOpacity by rememberIntPref("pref_qsb_outer_opacity", 50)
     var qsbSpace by rememberIntPref("pref_hotseat_qsb_space", 22)
     var musicSearch by rememberBooleanPref("pref_dock_music_search", false)

@@ -2,6 +2,7 @@ package com.android.launcher3.qsb;
 
 import static com.android.launcher3.LauncherState.ALL_APPS;
 
+import android.app.SearchManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -27,7 +28,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
 
     /** Tapping the bar opens the drawer search (true) or the search app (false). */
     public static final String PREF_DOCK_SEARCH_LAUNCHER = "pref_dock_search_launcher";
-    public static final boolean PREF_DOCK_SEARCH_LAUNCHER_DEFAULT = true;
+    public static final boolean PREF_DOCK_SEARCH_LAUNCHER_DEFAULT = false;
 
     ImageView mAssistantIcon;
     ImageView mGoogleIcon;
@@ -55,9 +56,6 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
         mGoogleIcon = findViewById(R.id.g_icon);
         mLensIcon = findViewById(R.id.lens_icon);
         mAiModeButton = findViewById(R.id.ai_mode_button);
-        setIcons();
-        LauncherPrefs.getPrefs(mContext).registerOnSharedPreferenceChangeListener(this);
-
         setOnClickListener(view -> openSearch(mContext));
 
         if (Utilities.isGSAEnabled(mContext)) {
@@ -72,6 +70,13 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
                 parent.setBackground(customDrawable);
             }
         });
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        LauncherPrefs.getPrefs(mContext).registerOnSharedPreferenceChangeListener(this);
+        setIcons();
     }
 
     @Override
@@ -99,7 +104,8 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         // key is null after Editor.clear() on targets from R on
         if (LauncherPrefs.DOCK_MUSIC_SEARCH.getSharedPrefKey().equals(key)
-                || LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key)) {
+                || LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key)
+                || PREF_DOCK_SEARCH_LAUNCHER.equals(key) || key == null) {
             setIcons();
         } else if (LauncherPrefs.QSB_OUTER_OPACITY.getSharedPrefKey().equals(key)) {
             // Update the drawable if it's already set
@@ -113,30 +119,42 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
     private void setIcons() {
         boolean isThemed = LauncherPrefs.DOCK_THEME.get(mContext);
         boolean isMusicSearch = Utilities.isAiMusicSearchEnabled(mContext);
+        boolean drawerSearch = usesDrawerSearch(mContext);
 
         if (isThemed) {
             mAssistantIcon.setImageResource(R.drawable.ic_mic_themed_revamped);
-            mGoogleIcon.setImageResource(R.drawable.ic_super_g_themed_revamped);
             mLensIcon.setImageResource(R.drawable.ic_lens_themed_revamped);
             mAiModeButton.setImageResource(isMusicSearch ? R.drawable.ic_music_themed_revamped : R.drawable.ic_ai_mode_themed_revamped);
         } else {
             mAssistantIcon.setImageResource(R.drawable.ic_mic_color_revamped);
-            mGoogleIcon.setImageResource(R.drawable.ic_super_g_color_revamped);
             mLensIcon.setImageResource(R.drawable.ic_lens_color_revamped);
             mAiModeButton.setImageResource(isMusicSearch ? R.drawable.ic_music_color_revamped : R.drawable.ic_ai_mode_color_revamped);
         }
+        mGoogleIcon.setImageResource(drawerSearch ? R.drawable.ic_allapps_search
+                : isThemed ? R.drawable.ic_super_g_themed_revamped
+                        : R.drawable.ic_super_g_color_revamped);
+        setContentDescription(getResources().getText(drawerSearch
+                ? R.string.zl_dock_search_apps_label : R.string.zl_dock_search_google_label));
     }
 
-    /** Opens drawer search or the configured search app, respecting user preferences. */
+    /** Opens Google Search by default and preserves the user's explicit drawer preference. */
     public static void openSearch(Context context) {
-        if (opensLauncherSearch(context) && openDrawerSearch(context)) return;
+        if (usesDrawerSearch(context) && openDrawerSearch(context)) return;
+        if (Utilities.isGSAEnabled(context) && launchSearchActivity(context, Utilities.GSA_PACKAGE)) {
+            return;
+        }
         String searchPackage = Utilities.getSearchWidgetPackageName(context);
-        if (searchPackage != null) launchSearchActivity(context, searchPackage);
+        if (searchPackage != null && !Utilities.GSA_PACKAGE.equals(searchPackage)
+                && launchSearchActivity(context, searchPackage)) return;
+        if (openDrawerSearch(context)) return;
+        Toast.makeText(context, R.string.activity_not_found, Toast.LENGTH_SHORT).show();
     }
 
-    private static boolean opensLauncherSearch(Context context) {
+    static boolean usesDrawerSearch(Context context) {
         return LauncherPrefs.getPrefs(context).getBoolean(PREF_DOCK_SEARCH_LAUNCHER,
-                PREF_DOCK_SEARCH_LAUNCHER_DEFAULT);
+                PREF_DOCK_SEARCH_LAUNCHER_DEFAULT)
+                && ActivityContext.lookupContextNoThrow(context) instanceof Launcher launcher
+                && launcher.canOpenAllApps();
     }
 
     /**
@@ -144,7 +162,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
      * when there is no drawer to open (the iOS drawer style), so the bar opens the search app.
      */
     private static boolean openDrawerSearch(Context context) {
-        ActivityContext activityContext = ActivityContext.lookupContext(context);
+        ActivityContext activityContext = ActivityContext.lookupContextNoThrow(context);
         if (!(activityContext instanceof Launcher launcher)) return false;
         if (!launcher.canOpenAllApps()) return false;
         try {
@@ -161,45 +179,27 @@ public class QsbLayout extends FrameLayout implements Reorderable, SharedPrefere
         }
     }
 
-    private static void launchSearchActivity(Context context, String searchPackage) {
-        // Try GLOBAL_SEARCH first (standard Android search intent)
-        try {
-            Intent intent = new Intent("android.search.action.GLOBAL_SEARCH")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .setPackage(searchPackage);
-            context.startActivity(intent);
-            return;
-        } catch (ActivityNotFoundException e) {
-            // GLOBAL_SEARCH not supported, try fallback approaches
-            Log.d("QsbLayout", "GLOBAL_SEARCH not supported by " + searchPackage);
+    private static boolean launchSearchActivity(Context context, String searchPackage) {
+        if (tryStartSearch(context, new Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+                .setPackage(searchPackage))) return true;
+        if (Utilities.GSA_PACKAGE.equals(searchPackage)
+                && tryStartSearch(context, new Intent(Intent.ACTION_WEB_SEARCH)
+                        .setPackage(searchPackage))) {
+            return true;
         }
+        Intent launch = context.getPackageManager().getLaunchIntentForPackage(searchPackage);
+        return (launch != null && tryStartSearch(context, launch))
+                || tryStartSearch(context, new Intent(Intent.ACTION_VIEW).setPackage(searchPackage));
+    }
 
-        // Fallback 1: Try launching the app's main launcher activity
+    private static boolean tryStartSearch(Context context, Intent intent) {
         try {
-            Intent intent = context.getPackageManager().getLaunchIntentForPackage(searchPackage);
-            if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                context.startActivity(intent);
-                return;
-            }
-        } catch (ActivityNotFoundException e) {
-            Log.d("QsbLayout", "Launch intent not found for " + searchPackage);
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Log.d("QsbLayout", "Search activity unavailable for " + intent.getAction(), e);
+            return false;
         }
-
-        // Fallback 2: Try ACTION_VIEW with the package
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .setPackage(searchPackage);
-            context.startActivity(intent);
-            return;
-        } catch (ActivityNotFoundException e) {
-            Log.d("QsbLayout", "ACTION_VIEW not found for " + searchPackage);
-        }
-
-        // If all fallbacks fail, show a toast message
-        Toast.makeText(context, R.string.activity_not_found, Toast.LENGTH_SHORT).show();
-        Log.e("QsbLayout", "No search activity found for package: " + searchPackage);
     }
 
     private void enableLensIcon() {
