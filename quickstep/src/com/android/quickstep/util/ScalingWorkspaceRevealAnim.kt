@@ -92,7 +92,7 @@ class ScalingWorkspaceRevealAnim(
         val BLUR_INTERPOLATOR = Interpolators.clampToProgress(EMPHASIZED, 0f, 0.666f)
     }
 
-    private val openSpec = AppOpenStyle.spec(launcher)
+    private val openSpec = AppOpenStyle.closeSpec(launcher)
     private val scaleDurationMs = openSpec.closeRevealDurationMs
     private val scaleInterpolator = openSpec.closeRevealInterpolator ?: SCALE_INTERPOLATOR
     private val animation = PendingAnimation(scaleDurationMs)

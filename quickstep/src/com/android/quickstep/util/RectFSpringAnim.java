@@ -477,7 +477,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
 
             ResourceProvider rp = DynamicResource.provider(context);
             com.android.launcher3.util.AppOpenStyle.Spec openSpec =
-                    com.android.launcher3.util.AppOpenStyle.spec(context);
+                    com.android.launcher3.util.AppOpenStyle.closeSpec(context);
             tracking = getDefaultTracking(deviceProfile);
             stiffnessX = rp.getFloat(R.dimen.swipe_up_rect_x_stiffness)
                     * openSpec.getCloseStiffnessGain();

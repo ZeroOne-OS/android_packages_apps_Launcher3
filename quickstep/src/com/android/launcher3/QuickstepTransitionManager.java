@@ -337,6 +337,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         .isRemoveAnimationEnabled()) {
             return;
         }
+        if (AppOpenStyle.useSystemWindowOpen(mLauncher)) {
+            return;
+        }
         PowerManager pm = mLauncher.getSystemService(PowerManager.class);
         if (pm != null && !pm.isInteractive()) {
             return;
@@ -724,6 +727,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     public ActivityOptionsWrapper getActivityLaunchOptions(View v, ItemInfo itemInfo) {
         boolean fromRecents = isLaunchingFromRecents(v, null /* targets */);
+        if (!fromRecents && AppOpenStyle.useSystemWindowOpen(mLauncher)) {
+            cancelImmediateAppLaunch();
+            ActivityOptions basic = ActivityOptions.makeBasic();
+            if (itemInfo != null) {
+                basic.setLaunchCookie(StableViewInfo.toLaunchCookie(itemInfo));
+            }
+            return new ActivityOptionsWrapper(basic, new RunnableList());
+        }
         RunnableList onEndCallback = new RunnableList();
         LaunchPreview preview = mImmediatePreview != null && mImmediatePreview.source == v
                 ? mImmediatePreview : null;
