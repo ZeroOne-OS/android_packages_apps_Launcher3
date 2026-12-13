@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -166,10 +167,26 @@ fun HomeScreenSettingsScreen(
         "pref_page_transition_effect",
         PageTransitionEffect.DEFAULT
     )
+    val hubAppOpenIndex = remember {
+        runCatching {
+            android.provider.Settings.System.getInt(context.contentResolver, "zeroone_anim_app_open", 0)
+        }.getOrDefault(0)
+    }
     var appOpenStyle by rememberStringPref(
         "pref_app_open_style",
         AppOpenStyle.DEFAULT
     )
+    val effectiveAppOpenStyle = when (hubAppOpenIndex) {
+        1 -> AppOpenStyle.COLOROS
+        2 -> AppOpenStyle.IOS
+        3 -> AppOpenStyle.HYPEROS
+        4 -> AppOpenStyle.ONEUI
+        0 -> appOpenStyle
+        else -> appOpenStyle
+    }
+    var displayedAppOpenStyle by remember(effectiveAppOpenStyle) {
+        mutableStateOf(effectiveAppOpenStyle)
+    }
 
     val appOpenStyleChoices = listOf(
         ChoiceItem(
@@ -403,8 +420,30 @@ fun HomeScreenSettingsScreen(
             ) {
                 CompactChoiceGrid(
                     choices = appOpenStyleChoices,
-                    selected = appOpenStyle,
-                    onSelect = { appOpenStyle = it }
+                    selected = displayedAppOpenStyle,
+                    onSelect = { chosen ->
+                        displayedAppOpenStyle = chosen
+                        appOpenStyle = chosen
+                        val hubIdx = when (chosen) {
+                            AppOpenStyle.COLOROS -> 1
+                            AppOpenStyle.IOS -> 2
+                            AppOpenStyle.HYPEROS -> 3
+                            AppOpenStyle.ONEUI -> 4
+                            else -> 0
+                        }
+                        runCatching {
+                            android.provider.Settings.System.putInt(
+                                context.contentResolver,
+                                "zeroone_anim_app_open",
+                                hubIdx
+                            )
+                            android.provider.Settings.System.putInt(
+                                context.contentResolver,
+                                "zeroone_anim_app_close",
+                                hubIdx
+                            )
+                        }
+                    }
                 )
                 SettingSwitch(
                     title = stringResource(R.string.zl_home_app_open_wallpaper_zoom),
