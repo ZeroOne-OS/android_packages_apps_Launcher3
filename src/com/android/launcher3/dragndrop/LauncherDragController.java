@@ -36,6 +36,7 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.widget.util.WidgetDragScaleUtils;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Drag controller for Launcher activity
@@ -45,12 +46,40 @@ public class LauncherDragController extends DragController {
     public static final String TAG = "LauncherDragController";
 
     private final FlingToDeleteHelper mFlingToDeleteHelper;
+    private final MultiDragHelper mMultiDragHelper;
     private final Launcher mLauncher;
 
     public LauncherDragController(Launcher launcher) {
         super(launcher);
         mFlingToDeleteHelper = new FlingToDeleteHelper(launcher);
+        mMultiDragHelper = new MultiDragHelper(launcher, this);
         mLauncher = launcher;
+    }
+
+    @Override
+    protected void onSecondaryPointerDown(float x, float y, long eventTime) {
+        mMultiDragHelper.onSecondaryPointerDown(x, y, eventTime);
+    }
+
+    @Override
+    protected void onSecondaryPointerMove(float x, float y, long eventTime) {
+        mMultiDragHelper.onSecondaryPointerMove(x, y, eventTime);
+    }
+
+    @Override
+    protected void onSecondaryPointerUp(float x, float y, long eventTime) {
+        mMultiDragHelper.onSecondaryPointerUp(x, y, eventTime);
+    }
+
+    @Override
+    protected void onSecondaryPointerCancel() {
+        mMultiDragHelper.onSecondaryPointerCancel();
+    }
+
+    @Override
+    public void onAppsRemoved(Predicate<ItemInfo> matcher) {
+        mMultiDragHelper.onAppsRemoved(mDragObject, matcher);
+        super.onAppsRemoved(matcher);
     }
 
     @Override
@@ -151,6 +180,7 @@ public class LauncherDragController extends DragController {
 
     @Override
     protected void endDrag() {
+        mMultiDragHelper.cleanupOnDragEnd(mDragObject);
         super.endDrag();
         mFlingToDeleteHelper.releaseVelocityTracker();
     }

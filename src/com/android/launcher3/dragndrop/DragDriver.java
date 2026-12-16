@@ -177,13 +177,18 @@ public abstract class DragDriver {
 
     /**
      * Class for driving an internal (i.e. not using framework) drag/drop operation.
+     * Tracks the primary drag pointer independently so a second finger can swipe workspace pages
+     * or tap additional icons to stack into the drag (iOS-style multi-touch drag).
      */
     static class InternalDragDriver extends DragDriver {
         private final DragController mDragController;
+        private int mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
+        private int mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
 
         InternalDragDriver(DragController dragController, Consumer<MotionEvent> sec) {
             super(dragController, sec);
             mDragController = dragController;
+            mPrimaryPointerId = dragController.getPrimaryPointerId();
         }
 
         @Override
@@ -191,41 +196,131 @@ public abstract class DragDriver {
             return true;
         }
 
+        private int ensurePrimaryIndex(MotionEvent ev) {
+            if (mPrimaryPointerId == MotionEvent.INVALID_POINTER_ID && ev.getPointerCount() > 0) {
+                mPrimaryPointerId = ev.getPointerId(0);
+            }
+            int idx = ev.findPointerIndex(mPrimaryPointerId);
+            if (idx < 0 && ev.getPointerCount() > 0) {
+                mPrimaryPointerId = ev.getPointerId(0);
+                idx = 0;
+            }
+            return idx;
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent ev) {
             mSecondaryEventConsumer.accept(ev);
-            final int action = ev.getAction();
+            final int action = ev.getActionMasked();
 
             switch (action) {
-                case MotionEvent.ACTION_MOVE:
-                    mEventListener.onDriverDragMove(mDragController.getX(ev),
-                            mDragController.getY(ev));
+                case MotionEvent.ACTION_POINTER_DOWN: {
+                    ensurePrimaryIndex(ev);
+                    final int idx = ev.getActionIndex();
+                    final int pid = ev.getPointerId(idx);
+                    if (mSecondaryPointerId == MotionEvent.INVALID_POINTER_ID
+                            && pid != mPrimaryPointerId) {
+                        mSecondaryPointerId = pid;
+                        mDragController.onSecondaryPointerDown(
+                                ev.getX(idx), ev.getY(idx), ev.getEventTime());
+                    }
                     break;
-                case MotionEvent.ACTION_UP:
-                    mEventListener.onDriverDragMove(mDragController.getX(ev),
-                            mDragController.getY(ev));
-                    mEventListener.onDriverDragEnd(mDragController.getX(ev),
-                            mDragController.getY(ev));
+                }
+                case MotionEvent.ACTION_MOVE: {
+                    final int pIdx = ensurePrimaryIndex(ev);
+                    if (pIdx >= 0) {
+                        mEventListener.onDriverDragMove(ev.getX(pIdx), ev.getY(pIdx));
+                    }
+                    if (mSecondaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+                        final int sIdx = ev.findPointerIndex(mSecondaryPointerId);
+                        if (sIdx >= 0) {
+                            mDragController.onSecondaryPointerMove(
+                                    ev.getX(sIdx), ev.getY(sIdx), ev.getEventTime());
+                        }
+                    }
                     break;
-                case MotionEvent.ACTION_CANCEL:
+                }
+                case MotionEvent.ACTION_POINTER_UP: {
+                    final int idx = ev.getActionIndex();
+                    final int liftedId = ev.getPointerId(idx);
+                    if (liftedId == mPrimaryPointerId) {
+                        // Primary dragging finger lifted while secondary finger is still down:
+                        // drop immediately at primary finger's coordinates (never teleport to finger #2).
+                        if (mSecondaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+                            mDragController.onSecondaryPointerCancel();
+                            mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                        }
+                        float px = ev.getX(idx);
+                        float py = ev.getY(idx);
+                        mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                        mEventListener.onDriverDragMove(px, py);
+                        mEventListener.onDriverDragEnd(px, py);
+                    } else if (liftedId == mSecondaryPointerId) {
+                        mDragController.onSecondaryPointerUp(
+                                ev.getX(idx), ev.getY(idx), ev.getEventTime());
+                        mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                    }
+                    break;
+                }
+                case MotionEvent.ACTION_UP: {
+                    if (mSecondaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+                        mDragController.onSecondaryPointerCancel();
+                        mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                    }
+                    final int pIdx = ensurePrimaryIndex(ev);
+                    float px = pIdx >= 0 ? ev.getX(pIdx) : mDragController.getX(ev);
+                    float py = pIdx >= 0 ? ev.getY(pIdx) : mDragController.getY(ev);
+                    mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                    mEventListener.onDriverDragMove(px, py);
+                    mEventListener.onDriverDragEnd(px, py);
+                    break;
+                }
+                case MotionEvent.ACTION_CANCEL: {
+                    if (mSecondaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+                        mDragController.onSecondaryPointerCancel();
+                        mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                    }
+                    mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
                     mEventListener.onDriverDragCancel();
                     break;
+                }
             }
 
             return true;
         }
 
-
         public boolean onInterceptTouchEvent(MotionEvent ev) {
             mSecondaryEventConsumer.accept(ev);
-            final int action = ev.getAction();
+            final int action = ev.getActionMasked();
 
             switch (action) {
+                case MotionEvent.ACTION_POINTER_DOWN: {
+                    ensurePrimaryIndex(ev);
+                    final int idx = ev.getActionIndex();
+                    final int pid = ev.getPointerId(idx);
+                    if (mSecondaryPointerId == MotionEvent.INVALID_POINTER_ID
+                            && pid != mPrimaryPointerId) {
+                        mSecondaryPointerId = pid;
+                        mDragController.onSecondaryPointerDown(
+                                ev.getX(idx), ev.getY(idx), ev.getEventTime());
+                    }
+                    break;
+                }
                 case MotionEvent.ACTION_UP:
+                    if (mSecondaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+                        mDragController.onSecondaryPointerCancel();
+                        mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                    }
+                    mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
                     mEventListener.onDriverDragEnd(mDragController.getX(ev),
                             mDragController.getY(ev));
                     break;
                 case MotionEvent.ACTION_CANCEL:
+                    if (mSecondaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+                        mDragController.onSecondaryPointerCancel();
+                        mSecondaryPointerId = MotionEvent.INVALID_POINTER_ID;
+                    }
+                    mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
                     mEventListener.onDriverDragCancel();
                     break;
             }

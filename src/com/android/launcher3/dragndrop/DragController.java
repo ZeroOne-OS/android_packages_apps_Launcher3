@@ -121,6 +121,9 @@ public class DragController implements DragDriver.EventListener, TouchController
     /** Whether or not the drag operation is triggered by mouse right click. */
     private boolean mIsInMouseRightClick = false;
 
+    /** Pointer ID that initiated the active touch / drag sequence. */
+    protected int mPrimaryPointerId = MotionEvent.INVALID_POINTER_ID;
+
     private final int DRAG_VIEW_SCALE_DURATION_MS = 500;
 
     /**
@@ -482,6 +485,29 @@ public class DragController implements DragDriver.EventListener, TouchController
         return mDragDriver != null || (mOptions != null && mOptions.isAccessibleDrag);
     }
 
+    public boolean isInPreDrag() {
+        return mIsInPreDrag;
+    }
+
+    public int getPrimaryPointerId() {
+        return mPrimaryPointerId;
+    }
+
+    protected void onSecondaryPointerDown(float x, float y, long eventTime) { }
+
+    protected void onSecondaryPointerMove(float x, float y, long eventTime) { }
+
+    protected void onSecondaryPointerUp(float x, float y, long eventTime) { }
+
+    protected void onSecondaryPointerCancel() { }
+
+    /** Re-evaluates drop targets at the last primary touch coordinates (e.g. after 2nd-finger page swipe). */
+    public void refreshDragPosition() {
+        if (isDragging() && mDragObject != null && mDragObject.dragView != null) {
+            handleMoveEvent(mLastTouch.x, mLastTouch.y);
+        }
+    }
+
     /**
      * Stop dragging without dropping.
      */
@@ -668,11 +694,15 @@ public class DragController implements DragDriver.EventListener, TouchController
             return false;
         }
 
-        Point dragLayerPos = getClampedDragLayerPos(getX(ev), getY(ev));
-        mLastTouch.set(dragLayerPos.x,  dragLayerPos.y);
-        if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mPrimaryPointerId = ev.getPointerId(0);
+            Point downPos = getClampedDragLayerPos(ev.getX(0), ev.getY(0));
+            mLastTouch.set(downPos.x, downPos.y);
             // Remember location of down touch
-            mMotionDown.set(dragLayerPos.x,  dragLayerPos.y);
+            mMotionDown.set(downPos.x, downPos.y);
+        } else {
+            Point dragLayerPos = getClampedDragLayerPos(getX(ev), getY(ev));
+            mLastTouch.set(dragLayerPos.x, dragLayerPos.y);
         }
         mIsInMouseRightClick = TouchUtil.isMouseRightClickDownOrMove(ev);
 
@@ -681,10 +711,18 @@ public class DragController implements DragDriver.EventListener, TouchController
     }
 
     protected float getX(MotionEvent ev) {
+        if (mPrimaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+            int idx = ev.findPointerIndex(mPrimaryPointerId);
+            if (idx >= 0) return ev.getX(idx);
+        }
         return ev.getX();
     }
 
     protected float getY(MotionEvent ev) {
+        if (mPrimaryPointerId != MotionEvent.INVALID_POINTER_ID) {
+            int idx = ev.findPointerIndex(mPrimaryPointerId);
+            if (idx >= 0) return ev.getY(idx);
+        }
         return ev.getY();
     }
 

@@ -27,6 +27,7 @@ import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.dragndrop.DraggableView;
+import com.android.launcher3.dragndrop.MultiDragHelper.MultiDragItem;
 import com.android.launcher3.folder.FolderNameSuggestionLoader;
 import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.logging.InstanceIdSequence;
@@ -82,6 +83,12 @@ public interface DropTarget {
 
         /** Used for matching DROP event with its corresponding DRAG event on the server side. */
         public final InstanceId logInstanceId = new InstanceIdSequence().newInstanceId();
+
+        /** Extra Home/Hotseat icons stacked via iOS-style multi-touch tap during this drag. */
+        public final java.util.ArrayList<MultiDragItem> stackedItems = new java.util.ArrayList<>();
+
+        /** Whether stackedItems were consumed by the DropTarget (otherwise restored on drag end). */
+        public boolean stackedItemsConsumed = false;
 
         public DragObject(Context context) {
             folderNameSuggestionLoader = LauncherComponentProvider.get(context)

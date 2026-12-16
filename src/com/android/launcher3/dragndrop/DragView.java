@@ -39,8 +39,10 @@ import android.appwidget.AppWidgetHostView;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -68,11 +70,14 @@ import com.android.launcher3.icons.IconNormalizer;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.RunnableList;
+import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.ViewEx;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.BaseDragLayer;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -131,6 +136,11 @@ public class DragView extends FrameLayout {
     private SpringFloatValue mTranslateX, mTranslateY;
     private Path mScaledMaskPath;
     private Drawable mBadge;
+    private int mStackCount = 1;
+    private final List<Drawable> mStackPeekDrawables = new ArrayList<>(2);
+    @Nullable private Paint mStackBadgeFillPaint;
+    @Nullable private Paint mStackBadgeStrokePaint;
+    @Nullable private Paint mStackBadgeTextPaint;
     private int mItemType;
     private boolean mIsAdaptiveIcon = true;
 
@@ -397,8 +407,59 @@ public class DragView extends FrameLayout {
         return mDragRegion;
     }
 
+    /** Updates the iOS-style multi-drag stack count badge and peeking background icons. */
+    public void setMultiDragStack(int totalCount, @Nullable List<Drawable> peekDrawables) {
+        mStackCount = Math.max(1, totalCount);
+        mStackPeekDrawables.clear();
+        if (peekDrawables != null && mStackCount > 1) {
+            for (int i = 0; i < peekDrawables.size() && i < 2; i++) {
+                Drawable d = peekDrawables.get(i);
+                if (d != null) mStackPeekDrawables.add(d);
+            }
+        }
+        if (mStackCount > 1 && mStackBadgeFillPaint == null) {
+            float density = getResources().getDisplayMetrics().density;
+            mStackBadgeFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mStackBadgeFillPaint.setColor(Themes.getColorAccent(getContext()));
+
+            mStackBadgeStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mStackBadgeStrokePaint.setStyle(Paint.Style.STROKE);
+            mStackBadgeStrokePaint.setStrokeWidth(1.6f * density);
+            mStackBadgeStrokePaint.setColor(Color.WHITE);
+
+            mStackBadgeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mStackBadgeTextPaint.setColor(Color.WHITE);
+            mStackBadgeTextPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            mStackBadgeTextPaint.setTextAlign(Paint.Align.CENTER);
+            mStackBadgeTextPaint.setTextSize(12.5f * density);
+        }
+        invalidate();
+    }
+
     @Override
     public void draw(Canvas canvas) {
+        // Draw up to 2 subtly fanned peeking icons behind the primary icon when multi-dragging
+        if (mStackCount > 1 && !mStackPeekDrawables.isEmpty()) {
+            float density = getResources().getDisplayMetrics().density;
+            int w = getWidth();
+            int h = getHeight();
+            int iconBox = Math.min(w, h);
+            int pad = Math.round(iconBox * 0.12f);
+            for (int i = mStackPeekDrawables.size() - 1; i >= 0; i--) {
+                Drawable peek = mStackPeekDrawables.get(i);
+                int save = canvas.save();
+                float dx = (i == 0 ? -5.5f : 5.5f) * density;
+                float dy = (i == 0 ? -3.5f : -5.5f) * density;
+                float deg = (i == 0 ? -7f : 7f);
+                canvas.translate(dx, dy);
+                canvas.rotate(deg, w * 0.5f, h * 0.5f);
+                peek.setBounds(pad, pad, w - pad, h - pad);
+                peek.setAlpha(i == 0 ? 220 : 180);
+                peek.draw(canvas);
+                canvas.restoreToCount(save);
+            }
+        }
+
         super.draw(canvas);
 
         // Draw after the content
@@ -411,6 +472,21 @@ public class DragView extends FrameLayout {
             mFgSpringDrawable.draw(canvas);
             canvas.restoreToCount(cnt);
             mBadge.draw(canvas);
+        }
+
+        // Draw crisp circular count pill badge (2, 3, 4...) in top-right corner when multi-dragging
+        if (mStackCount > 1 && mStackBadgeFillPaint != null
+                && mStackBadgeStrokePaint != null && mStackBadgeTextPaint != null) {
+            float density = getResources().getDisplayMetrics().density;
+            String label = String.valueOf(mStackCount);
+            float radius = (label.length() > 1 ? 12.5f : 11f) * density;
+            float cx = getWidth() - radius - 2.5f * density;
+            float cy = radius + 2.5f * density;
+            canvas.drawCircle(cx, cy, radius, mStackBadgeFillPaint);
+            canvas.drawCircle(cx, cy, radius, mStackBadgeStrokePaint);
+            Paint.FontMetrics fm = mStackBadgeTextPaint.getFontMetrics();
+            float textY = cy - (fm.ascent + fm.descent) * 0.5f;
+            canvas.drawText(label, cx, textY, mStackBadgeTextPaint);
         }
     }
 

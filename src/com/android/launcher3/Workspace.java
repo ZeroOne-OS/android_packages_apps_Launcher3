@@ -112,6 +112,7 @@ import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.dragndrop.LauncherDragController;
+import com.android.launcher3.dragndrop.MultiDragHelper.MultiDragItem;
 import com.android.launcher3.dragndrop.SpringLoadedDragController;
 import com.android.launcher3.dragndrop.SystemDragItemInfo;
 import com.android.launcher3.dragndrop.SystemDragParams;
@@ -2334,6 +2335,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 fi.getFolder().addFolderContent(destInfo);
                 fi.getFolder().addFolderContent(sourceInfo);
             }
+            if (d != null && !d.stackedItems.isEmpty()) {
+                dropStackedItemsIntoFolder(fi, d);
+            }
             return true;
         }
         return false;
@@ -2360,6 +2364,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 // if the drag started here, we need to remove it from the workspace
                 if (!external) {
                     getParentCellLayoutForView(mDragInfo.cell).removeView(mDragInfo.cell);
+                }
+                if (!d.stackedItems.isEmpty()) {
+                    dropStackedItemsIntoFolder(fi, d);
                 }
                 return true;
             }
@@ -2581,6 +2588,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     }
                     mLauncher.getModelWriter().modifyItemInDatabase(info, container, screenId,
                             lp.getCellX(), lp.getCellY(), item.spanX, item.spanY);
+                    if (!d.stackedItems.isEmpty()) {
+                        dropStackedItemsOnWorkspace(d, dropTargetLayout, container, screenId);
+                    }
                 } else {
                     if (!returnToOriginalCellToPreventShuffling) {
                         onNoCellFound(dropTargetLayout, d.dragInfo, d.logInstanceId);
@@ -3415,6 +3425,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     info.spanX, info.spanY);
             cellLayout.onDropChild(view);
             cellLayout.getShortcutsAndWidgets().measureChild(view);
+            if (!d.stackedItems.isEmpty()) {
+                dropStackedItemsOnWorkspace(d, cellLayout, container, screenId);
+            }
 
             if (d.dragView != null) {
                 // We wrap the animation call in the temporary set and reset of the current
@@ -3775,6 +3788,113 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             openFolder.completeDragExit();
         }
         return result;
+    }
+
+    /** Adds all multi-drag stacked icons directly into the target folder and updates DB atomically. */
+    private void dropStackedItemsIntoFolder(FolderIcon fi, DragObject d) {
+        if (d == null || d.stackedItems.isEmpty()) return;
+        for (int i = 0; i < d.stackedItems.size(); i++) {
+            MultiDragItem stacked = d.stackedItems.get(i);
+            if (!Folder.willAccept(stacked.info)) {
+                stacked.view.setVisibility(View.VISIBLE);
+                continue;
+            }
+            CellLayout oldParent = getParentCellLayoutForView(stacked.view);
+            if (oldParent != null) {
+                oldParent.removeView(stacked.view);
+            }
+            stacked.info.cellX = -1;
+            stacked.info.cellY = -1;
+            stacked.info.spanX = 1;
+            stacked.info.spanY = 1;
+            fi.getFolder().addFolderContent(stacked.info);
+        }
+        d.stackedItemsConsumed = true;
+    }
+
+    /** Places all multi-drag stacked icons into vacant cells on the target page (spilling to next/new page if full). */
+    private void dropStackedItemsOnWorkspace(
+            DragObject d, CellLayout preferredLayout, int preferredContainer, int preferredScreenId) {
+        if (d == null || d.stackedItems.isEmpty()) return;
+        final int[] freeCell = new int[2];
+        int placedIndex = 0;
+
+        for (int i = 0; i < d.stackedItems.size(); i++) {
+            MultiDragItem stacked = d.stackedItems.get(i);
+            CellLayout targetLayout = preferredLayout;
+            int targetContainer = preferredContainer;
+            int targetScreenId = preferredScreenId;
+
+            boolean found = targetLayout != null && targetLayout.findCellForSpan(freeCell, 1, 1);
+            if (!found) {
+                // Spill cleanly to the current/next workspace page with free space
+                int startPage = (preferredContainer == CONTAINER_HOTSEAT)
+                        ? getNextPage()
+                        : Math.max(0, getPageIndexForScreenId(preferredScreenId));
+                for (int p = startPage; p < getPageCount() && !found; p++) {
+                    View pageView = getPageAt(p);
+                    if (pageView instanceof CellLayout cl && cl.findCellForSpan(freeCell, 1, 1)) {
+                        targetLayout = cl;
+                        targetContainer = CONTAINER_DESKTOP;
+                        targetScreenId = getScreenIdForPageIndex(p);
+                        found = true;
+                    }
+                }
+            }
+            if (!found) {
+                // Ensure a fresh page exists at the end of workspace
+                addExtraEmptyScreens();
+                IntSet committed = commitExtraEmptyScreens();
+                if (!committed.isEmpty()) {
+                    int newScreenId = committed.getArray().get(0);
+                    CellLayout newLayout = getScreenWithId(newScreenId);
+                    if (newLayout != null && newLayout.findCellForSpan(freeCell, 1, 1)) {
+                        targetLayout = newLayout;
+                        targetContainer = CONTAINER_DESKTOP;
+                        targetScreenId = newScreenId;
+                        found = true;
+                    }
+                }
+            }
+            if (!found || targetLayout == null) {
+                stacked.view.setVisibility(View.VISIBLE);
+                continue;
+            }
+
+            CellLayout oldParent = getParentCellLayoutForView(stacked.view);
+            if (oldParent != null) {
+                oldParent.removeView(stacked.view);
+            }
+            stacked.info.spanX = 1;
+            stacked.info.spanY = 1;
+            addInScreen(stacked.view, targetContainer, targetScreenId, freeCell[0], freeCell[1], 1, 1);
+            CellLayoutLayoutParams lp = (CellLayoutLayoutParams) stacked.view.getLayoutParams();
+            lp.setTmpCellX(freeCell[0]);
+            lp.setCellX(freeCell[0]);
+            lp.setTmpCellY(freeCell[1]);
+            lp.setCellY(freeCell[1]);
+            lp.cellHSpan = 1;
+            lp.cellVSpan = 1;
+            lp.isLockedToGrid = true;
+            mLauncher.getModelWriter().modifyItemInDatabase(
+                    stacked.info, targetContainer, targetScreenId, freeCell[0], freeCell[1], 1, 1);
+
+            stacked.view.setVisibility(View.VISIBLE);
+            stacked.view.setAlpha(0f);
+            stacked.view.setScaleX(0.68f);
+            stacked.view.setScaleY(0.68f);
+            stacked.view.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setStartDelay(placedIndex * 35L)
+                    .setDuration(200)
+                    .setInterpolator(Interpolators.EMPHASIZED)
+                    .start();
+            targetLayout.onDropChild(stacked.view);
+            placedIndex++;
+        }
+        d.stackedItemsConsumed = true;
     }
 
     /**
