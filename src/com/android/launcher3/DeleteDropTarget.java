@@ -28,17 +28,23 @@ import android.view.View;
 
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.dragndrop.DragOptions;
+import com.android.launcher3.dragndrop.MultiDragHelper.MultiDragItem;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtilsKt;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.Preconditions;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class DeleteDropTarget extends ButtonDropTarget {
 
     private final StatsLogManager mStatsLogManager;
 
     private StatsLogManager.LauncherEvent mLauncherEvent;
+
+    private final ArrayList<MultiDragItem> mPendingStackedItems = new ArrayList<>();
 
     public DeleteDropTarget(Context context) {
         this(context, null, 0);
@@ -132,7 +138,21 @@ public class DeleteDropTarget extends ButtonDropTarget {
 
     @Override
     public void onDrop(DragObject d, DragOptions options) {
+        mPendingStackedItems.clear();
         if (canRemove(d.dragInfo)) {
+            if (!d.stackedItems.isEmpty()) {
+                for (int i = 0; i < d.stackedItems.size(); i++) {
+                    MultiDragItem stacked = d.stackedItems.get(i);
+                    if (canRemove(stacked.info)) {
+                        mPendingStackedItems.add(stacked);
+                    }
+                }
+                if (!mPendingStackedItems.isEmpty()) {
+                    // Mark consumed before DragController.endDrag() runs cleanupOnDragEnd()
+                    // so stacked icons stay hidden while animating into the Remove target.
+                    d.stackedItemsConsumed = true;
+                }
+            }
             mDropTargetHandler.prepareToUndoDelete(d.dragInfo);
         }
         super.onDrop(d, options);
@@ -143,12 +163,14 @@ public class DeleteDropTarget extends ButtonDropTarget {
     @Override
     public void completeDrop(DragObject d) {
         ItemInfo item = d.dragInfo;
+        List<MultiDragItem> stackedToRemove = new ArrayList<>(mPendingStackedItems);
+        mPendingStackedItems.clear();
         if (canRemove(item)) {
             if (HomeScreenFilesUtilsKt.isFileSystemItem(item)) {
                 mStatsLogManager.logger().withItemInfo(item).log(
                         LAUNCHER_HOME_SCREEN_FILES_DELETE_VIA_DRAG_AND_DROP);
             }
-            mDropTargetHandler.onDeleteComplete(item, /* view */ null);
+            mDropTargetHandler.onDeleteComplete(item, /* view */ null, stackedToRemove);
         } else if (mText == getResources().getText(R.string.remove_drop_target_label)) {
             Log.wtf("b/379606516", "If the drop target text is 'remove', then"
                     + " users should always be able to delete the item from launcher's db."

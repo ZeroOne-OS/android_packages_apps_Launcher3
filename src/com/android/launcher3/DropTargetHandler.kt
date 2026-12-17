@@ -8,6 +8,7 @@ import com.android.launcher3.DropTarget.DragObject
 import com.android.launcher3.LauncherConstants.ActivityCodes
 import com.android.launcher3.SecondaryDropTarget.DeferredOnComplete
 import com.android.launcher3.dragndrop.DragLayer
+import com.android.launcher3.dragndrop.MultiDragHelper.MultiDragItem
 import com.android.launcher3.homescreenfiles.HomeScreenFilesProvider
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils
 import com.android.launcher3.homescreenfiles.isFileSystemItem
@@ -76,28 +77,31 @@ class DropTargetHandler(
         undoDeleteController.prepareToUndoDelete()
     }
 
-    fun onDeleteComplete(item: ItemInfo, view: View?) {
+    @JvmOverloads
+    fun onDeleteComplete(
+        item: ItemInfo,
+        view: View?,
+        stackedItems: List<MultiDragItem> = emptyList(),
+    ) {
         if (item.isFileSystemItem() && HomeScreenFilesUtils.isTrashingEnabled()) {
             onDeleteCompleteForHomeScreenFile(item)
             return
         }
 
-        removeItemAndStripEmptyScreens(view, item)
+        removeItemsAndStripEmptyScreens(view, item, stackedItems)
         AbstractFloatingView.closeOpenViews(
             launcher,
             false,
             AbstractFloatingView.TYPE_WIDGET_RESIZE_FRAME or AbstractFloatingView.TYPE_FOLDER,
         )
-        var pageItem: ItemInfo = item
-        if (item.container >= 0) {
-            launcher.workspace.getViewByItemId(item.container)?.let {
-                pageItem = it.tag as ItemInfo
-            }
+        val pageIds = IntSet()
+        addAffectedScreenIds(pageIds, item)
+        for (stacked in stackedItems) {
+            addAffectedScreenIds(pageIds, stacked.info)
         }
-        val pageIds =
-            if (pageItem.container == LauncherSettings.Favorites.CONTAINER_DESKTOP)
-                IntSet.wrap(pageItem.screenId)
-            else launcher.workspace.currentPageScreenIds
+        if (pageIds.isEmpty) {
+            pageIds.addAll(launcher.workspace.currentPageScreenIds)
+        }
         val onDismissed = Runnable {
             if (item.isFileSystemItem()) {
                 // The old "Delete permanently" action is delayed until `onDismissed`, otherwise
@@ -115,6 +119,18 @@ class DropTargetHandler(
         }
 
         Snackbar.show(launcher, R.string.item_removed, R.string.undo, onDismissed, onUndoClicked)
+    }
+
+    private fun addAffectedScreenIds(pageIds: IntSet, item: ItemInfo) {
+        var pageItem: ItemInfo = item
+        if (item.container >= 0) {
+            launcher.workspace.getViewByItemId(item.container)?.let {
+                pageItem = it.tag as ItemInfo
+            }
+        }
+        if (pageItem.container == LauncherSettings.Favorites.CONTAINER_DESKTOP) {
+            pageIds.add(pageItem.screenId)
+        }
     }
 
     private fun onDeleteCompleteForHomeScreenFile(item: ItemInfo) {
@@ -160,10 +176,22 @@ class DropTargetHandler(
         launcher.accessibilityDelegate.handleAccessibleDrop(buttonDropTarget, null)
     }
 
-    private fun removeItemAndStripEmptyScreens(view: View?, item: ItemInfo) {
+    private fun removeItemsAndStripEmptyScreens(
+        view: View?,
+        item: ItemInfo,
+        stackedItems: List<MultiDragItem>,
+    ) {
         // Remove the item from launcher ONLY (not the db). The DB deletion is handled by
         // resuming the UndoDeleteController.
         launcher.removeItem(view, item, true /* deleteFromDb */, "removed by accessibility drop")
+        for (stacked in stackedItems) {
+            launcher.removeItem(
+                stacked.view,
+                stacked.info,
+                true /* deleteFromDb */,
+                "removed by multi-drag drop",
+            )
+        }
         launcher.workspace.stripEmptyScreens()
     }
 

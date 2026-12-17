@@ -89,6 +89,7 @@ import com.android.launcher3.OnAlarmListener;
 import com.android.launcher3.R;
 import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.Workspace;
 import com.android.launcher3.accessibility.AccessibleDragListenerAdapter;
 import com.android.launcher3.accessibility.FolderAccessibilityHelper;
 import com.android.launcher3.anim.KeyboardInsetAnimationCallback;
@@ -97,6 +98,7 @@ import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.dragndrop.DragController.DragListener;
 import com.android.launcher3.dragndrop.DragOptions;
+import com.android.launcher3.dragndrop.MultiDragHelper.MultiDragItem;
 import com.android.launcher3.graphics.PathWrapper;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
@@ -1590,6 +1592,30 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             if (d.dragSource != this) {
                 updateItemLocationsInDatabaseBatch(false);
             }
+        }
+
+        // Consume any iOS-style multi-drag stacked icons into this open folder too.
+        if (!d.stackedItems.isEmpty()) {
+            Workspace<?> workspace = launcher.getWorkspace();
+            for (int i = 0; i < d.stackedItems.size(); i++) {
+                MultiDragItem stacked = d.stackedItems.get(i);
+                if (!willAccept(stacked.info)) {
+                    stacked.view.setVisibility(VISIBLE);
+                    continue;
+                }
+                if (workspace != null) {
+                    CellLayout oldParent = workspace.getParentCellLayoutForView(stacked.view);
+                    if (oldParent != null) {
+                        oldParent.removeView(stacked.view);
+                    }
+                }
+                stacked.info.cellX = -1;
+                stacked.info.cellY = -1;
+                stacked.info.spanX = 1;
+                stacked.info.spanY = 1;
+                addFolderContent(stacked.info);
+            }
+            d.stackedItemsConsumed = true;
         }
 
         // Clear the drag info, as it is no longer being dragged.
