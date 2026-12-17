@@ -67,6 +67,7 @@ import static com.android.launcher3.popup.SystemShortcut.INSTALL;
 import static com.android.launcher3.popup.SystemShortcut.HIDE_APP;
 import static com.android.launcher3.popup.SystemShortcut.KILL_APP;
 import static com.android.launcher3.popup.SystemShortcut.MINIMIZE;
+import static com.android.launcher3.popup.SystemShortcut.RESIZE_FOLDER;
 import static com.android.launcher3.popup.SystemShortcut.PRIVATE_PROFILE_INSTALL;
 import static com.android.launcher3.popup.SystemShortcut.REMOVE;
 import static com.android.launcher3.popup.SystemShortcut.RENAME_APP;
@@ -619,6 +620,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             shortcuts.add(ADD_TO_HOME_SCREEN);
         }
         if (container == CONTAINER_DESKTOP || container == CONTAINER_HOTSEAT) {
+            shortcuts.add(RESIZE_FOLDER);
             shortcuts.add(ENLARGE);
             shortcuts.add(MINIMIZE);
             shortcuts.add(CUSTOMIZE_FOLDER);

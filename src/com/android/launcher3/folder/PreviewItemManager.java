@@ -228,10 +228,15 @@ public class PreviewItemManager {
         return animateDrawable;
     }
 
+    private int mPrevSpanX = -1;
+    private int mPrevSpanY = -1;
+
     public void invalidateDrawingParams() {
         mTotalWidth = -1;
         mPrevTotalHeight = -1;
         mPrevFolderStyle = -1;
+        mPrevSpanX = -1;
+        mPrevSpanY = -1;
     }
 
     public void recomputePreviewDrawingParams() {
@@ -243,20 +248,27 @@ public class PreviewItemManager {
 
     private void computePreviewDrawingParams(int drawableSize, int totalSize) {
         int folderStyle = mIcon.getFolderStyle();
-        boolean isHyperOs = mIcon.isHyperOsLayout();
+        boolean isHyperOs = mIcon.usesExpandedGridLayout();
         int totalHeight = mIcon.getMeasuredHeight();
+        int spanX = mIcon.getActiveSpanX();
+        int spanY = mIcon.getActiveSpanY();
         if (mIntrinsicIconSize != drawableSize || mTotalWidth != totalSize ||
                 mPrevTotalHeight != totalHeight || mPrevTopPadding != mIcon.getPaddingTop() ||
-                mPrevFolderStyle != folderStyle || mPrevIsHyperOs != isHyperOs) {
+                mPrevFolderStyle != folderStyle || mPrevIsHyperOs != isHyperOs ||
+                mPrevSpanX != spanX || mPrevSpanY != spanY) {
             mIntrinsicIconSize = drawableSize;
             mTotalWidth = totalSize;
             mPrevTotalHeight = totalHeight;
             mPrevTopPadding = mIcon.getPaddingTop();
             mPrevFolderStyle = folderStyle;
             mPrevIsHyperOs = isHyperOs;
+            mPrevSpanX = spanX;
+            mPrevSpanY = spanY;
 
             boolean isRtl = Utilities.isRtl(mIcon.getResources());
             int numColumns = mIcon.mActivity.getDeviceProfile().getFolderProfile().getNumColumns();
+            float workspaceIconSize =
+                    mIcon.mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
 
             mIcon.mBackground.setup(mIcon.getContext(), mIcon.mActivity, mIcon, mTotalWidth,
                     mIcon.getPaddingTop());
@@ -268,6 +280,7 @@ public class PreviewItemManager {
                     mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
             mIcon.mHyperOsLayoutRule.init(
                     mIcon.mBackground.previewSize, mIntrinsicIconSize, isRtl, numColumns);
+            mIcon.mHyperOsLayoutRule.setGridSpan(spanX, spanY, workspaceIconSize);
             mIcon.mHyperOsLayoutRule.setAvailableDimensions(
                     mIcon.mBackground.previewWidth, mIcon.mBackground.previewHeight);
             updatePreviewItems(false);
@@ -281,7 +294,7 @@ public class PreviewItemManager {
         if (index == -1) {
             return getFinalIconParams(params);
         }
-        if (mIcon.isHyperOsLayout()) {
+        if (mIcon.usesExpandedGridLayout()) {
             return mIcon.mHyperOsLayoutRule.computePreviewItemDrawingParams(
                     index, curNumItems, params);
         }
@@ -334,7 +347,7 @@ public class PreviewItemManager {
     }
 
     private boolean usesMiniIconCluster() {
-        return mIcon.isHyperOsLayout()
+        return mIcon.usesExpandedGridLayout()
                 || mIcon.getFolderStyle() == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT;
     }
 
@@ -353,10 +366,11 @@ public class PreviewItemManager {
             return;
         }
         List<ItemInfo> items = mIcon.mInfo.getContents();
-        if (items.size() <= HyperOsFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW) {
+        int maxSlots = mIcon.getMaxPreviewItems();
+        if (maxSlots <= 0 || items.size() <= maxSlots) {
             return;
         }
-        int startIndex = 3;
+        int startIndex = maxSlots - 1;
         for (int itemIdx = startIndex; itemIdx < items.size() && mMiniClusterDrawables.size() < 4;
                 itemIdx++) {
             ItemInfo item = items.get(itemIdx);
@@ -410,7 +424,7 @@ public class PreviewItemManager {
         canvas.scale(params.scale, params.scale);
 
         float iconSize = mIntrinsicIconSize;
-        boolean hyperOs = mIcon.isHyperOsLayout();
+        boolean hyperOs = mIcon.usesExpandedGridLayout();
         float spacing;
         float miniIconSize;
         float startX;
@@ -483,11 +497,10 @@ public class PreviewItemManager {
     private int getIndicatorIndex() {
         int totalItems = mIcon.mInfo != null ? mIcon.mInfo.getContents().size() : 0;
         if (usesMiniIconCluster()) {
-            // Only replace slot 3 with the 2x2 mini icon cluster when there are > 4 items;
-            // folders with <= 4 items display 4 full-size direct-launch icons.
-            return totalItems > ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
-                    ? ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW - 1
-                    : -1;
+            // Only replace the final slot with the 2x2 mini icon cluster when there are more items
+            // than preview slots; otherwise all slots display full-size direct-launch icons.
+            int maxSlots = mIcon.getMaxPreviewItems();
+            return maxSlots > 0 && totalItems > maxSlots ? maxSlots - 1 : -1;
         }
         int style = mIcon.getFolderStyle();
         if (style == LauncherSettings.Favorites.FOLDER_STYLE_GRID) {
@@ -630,7 +643,7 @@ public class PreviewItemManager {
         // If there are more params than visible in the preview, they are used for enter/exit
         // animation purposes and they were added to the front of the list.
         // To index the params properly, we need to skip these params.
-        index = index + Math.max(mFirstPageParams.size() - MAX_NUM_ITEMS_IN_PREVIEW, 0);
+        index = index + Math.max(mFirstPageParams.size() - mIcon.getMaxPreviewItems(), 0);
 
         PreviewItemDrawingParams params = index < mFirstPageParams.size() ?
                 mFirstPageParams.get(index) : null;

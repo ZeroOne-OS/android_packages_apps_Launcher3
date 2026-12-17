@@ -577,7 +577,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             // Make sure the layout rule is initialized
             mPreviewItemManager.recomputePreviewDrawingParams();
         }
-        if (isHyperOsLayout()) {
+        if (usesExpandedGridLayout()) {
             return mHyperOsLayoutRule;
         }
         if (mInfo != null) {
@@ -606,12 +606,26 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         return mHyperOsLayoutRule;
     }
 
+    public int getActiveSpanX() {
+        if (getLayoutParams() instanceof CellLayoutLayoutParams lp && lp.cellHSpan > 0) {
+            return lp.cellHSpan;
+        }
+        return mInfo != null ? Math.max(1, mInfo.spanX) : 1;
+    }
+
+    public int getActiveSpanY() {
+        if (getLayoutParams() instanceof CellLayoutLayoutParams lp && lp.cellVSpan > 0) {
+            return lp.cellVSpan;
+        }
+        return mInfo != null ? Math.max(1, mInfo.spanY) : 1;
+    }
+
     public boolean isEnlarged() {
-        return mInfo != null && mInfo.spanX == 2 && mInfo.spanY == 2;
+        return getActiveSpanX() > 1 || getActiveSpanY() > 1;
     }
 
     /**
-     * True when this folder uses the HyperOS rounded-square 2x2 layout (either selected
+     * True when this folder uses the HyperOS rounded-square layout (either selected
      * explicitly per-folder or inherited via the global HyperOS folder style).
      */
     public boolean isHyperOsLayout() {
@@ -621,6 +635,17 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
         return style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT
                 && FolderStyle.isHyperOs(getContext());
+    }
+
+    /**
+     * True when preview items should be laid out by {@link HyperOsFolderLayoutRule}, including any
+     * non-cover expanded folder (2x1, 1x2, 3x1, 2x2, 3x2, ...).
+     */
+    public boolean usesExpandedGridLayout() {
+        if (isEnlarged() && getFolderStyle() != LauncherSettings.Favorites.FOLDER_STYLE_COVER) {
+            return true;
+        }
+        return isHyperOsLayout();
     }
 
     public void invalidatePreviewDrawingParams() {
@@ -634,6 +659,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     public int getMaxPreviewItems() {
+        if (isEnlarged() && getFolderStyle() != LauncherSettings.Favorites.FOLDER_STYLE_COVER) {
+            return getActiveSpanX() * getActiveSpanY();
+        }
         if (isHyperOsLayout()) {
             return HyperOsFolderLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
         }
@@ -687,7 +715,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     private float getLocalCenterForIndex(int index, int curNumItems, int[] center) {
         mTmpParams = mPreviewItemManager.computePreviewItemDrawingParams(
-                Math.min(MAX_NUM_ITEMS_IN_PREVIEW, index), curNumItems, mTmpParams);
+                Math.min(getMaxPreviewItems(), index), curNumItems, mTmpParams);
 
         mTmpParams.transX += mBackground.getContentOffsetX();
         mTmpParams.transY += mBackground.getContentOffsetY();
@@ -894,7 +922,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * Computes grid-aligned dimensions for an enlarged 2x2 folder so its 4 outer edges and label
+     * Computes grid-aligned dimensions for an expanded N x M folder so its outer edges and label
      * baseline align flush with adjacent 1x1 workspace icons.
      * outMetrics[0] = previewWidth, outMetrics[1] = previewHeight, outMetrics[2] = topPadding.
      */
@@ -906,8 +934,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         int borderX = borderSpace != null ? borderSpace.x : 0;
         int borderY = borderSpace != null ? borderSpace.y : 0;
 
-        int singleCellW = Math.max(iconSize, (availWidth - borderX) / 2);
-        int singleCellH = Math.max(iconSize, (availHeight - borderY) / 2);
+        int spanX = getActiveSpanX();
+        int spanY = getActiveSpanY();
+        int singleCellW = Math.max(iconSize, (availWidth - (spanX - 1) * borderX) / spanX);
+        int singleCellH = Math.max(iconSize, (availHeight - (spanY - 1) * borderY) / spanY);
 
         boolean showLabel = mFolderName != null && mFolderName.shouldShowLabel();
         int labelPadding = dp.getWorkspaceProfile().getIconDrawablePaddingPx();
@@ -918,7 +948,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
         int labelSpace = showLabel ? (labelPadding + labelHeight) : 0;
 
-        // Horizontal span matching col-0 icon left edge to col-1 icon right edge.
+        // Horizontal span matching col-0 icon left edge to col-(spanX-1) icon right edge.
         int singleIconPadX = Math.max(0, (singleCellW - iconSize) / 2);
         int alignedWidth = Math.max(minFolderSize, availWidth - 2 * singleIconPadX);
 
@@ -935,8 +965,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                     : Math.max(0, (singleCellH - (iconSize + labelSpace)) / 2);
         }
 
-        // Vertical span matching row-0 icon top edge to row-1 icon bottom edge.
-        int alignedHeight = Math.max(minFolderSize, singleCellH + borderY + iconSize);
+        // Vertical span matching row-0 icon top edge to row-(spanY-1) icon bottom edge.
+        int alignedHeight = Math.max(minFolderSize, (spanY - 1) * (singleCellH + borderY) + iconSize);
         if (availHeight > singleIconTop + labelSpace) {
             alignedHeight = Math.min(alignedHeight, availHeight - singleIconTop - labelSpace);
         }
@@ -1128,8 +1158,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     public boolean performClick() {
-        boolean isEnlarged = mInfo != null && mInfo.spanX == 2 && mInfo.spanY == 2;
-        if (isEnlarged) {
+        if (isEnlarged()) {
             ItemInfo hitItem = mPreviewItemManager.getItemAtPosition(mLastTouchX, mLastTouchY);
             if (hitItem != null && mFolder != null && !mFolder.isOpen() && !mFolder.isDestroyed()) {
                 if (hitItem instanceof WorkspaceItemInfo) {

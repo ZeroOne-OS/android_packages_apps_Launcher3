@@ -97,10 +97,11 @@ class FolderAnimationSpringBuilderManager(
                 val style = folderIcon.folderStyle
                 val visibleCount =
                     when {
-                        folderIcon.isHyperOsLayout() ||
+                        folderIcon.usesExpandedGridLayout() ||
                             style == LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT -> {
-                            if (pageIcons.size > ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW) {
-                                ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_WITH_MINI_CLUSTER
+                            val maxSlots = folderIcon.maxPreviewItems
+                            if (maxSlots > 0 && pageIcons.size > maxSlots) {
+                                maxSlots - 1 + HyperOsFolderLayoutRule.MINI_CLUSTER_COUNT
                             } else {
                                 pageIcons.size
                             }

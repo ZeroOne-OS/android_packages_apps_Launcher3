@@ -250,6 +250,7 @@
     <!-- Accessibility confirmation for item unpinned from taskbar. [CHAR_LIMIT=NONE] -->
     <string name="app_removed_from_taskbar">App removed from Taskbar</string>
     <string name="action_enlarge">Enlarge</string>
+    <string name="action_resize_folder">Resize</string>
     <string name="action_minimize">Minimize</string>
     <string name="action_customize_folder">Customize</string>
 

@@ -2480,6 +2480,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                         draggedItem.spanX = 1;
                         draggedItem.spanY = 1;
                     }
+                    if (cell instanceof FolderIcon fi) {
+                        fi.invalidatePreviewDrawingParams();
+                    }
                 }
                 // First we find the cell nearest to point at which the item is
                 // dropped, without any consideration to whether there is an item there.

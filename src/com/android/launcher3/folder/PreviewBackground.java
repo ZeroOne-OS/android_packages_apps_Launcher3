@@ -112,6 +112,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
     private int mFolderStyle = LauncherSettings.Favorites.FOLDER_STYLE_QUADRANT;
     private boolean mIsHyperOsLayout;
     private boolean mIsHyperOsStyle;
+    private boolean mIsEnlarged;
     private boolean mIsGlassSurface;
     private boolean mIsLightSurface;
     private BlurBackgroundHelper mBlurBackgroundHelper;
@@ -231,7 +232,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
             if (fi.mInfo != null) {
                 infoSpanX = fi.mInfo.spanX;
                 infoSpanY = fi.mInfo.spanY;
-                if (infoSpanX == 2 && infoSpanY == 2) {
+                if (infoSpanX > 1 || infoSpanY > 1) {
                     isEnlarged = true;
                 }
             }
@@ -239,11 +240,12 @@ public class PreviewBackground extends DelegatedCellDrawing {
                 CellLayoutLayoutParams lp = (CellLayoutLayoutParams) fi.getLayoutParams();
                 lpSpanX = lp.cellHSpan;
                 lpSpanY = lp.cellVSpan;
-                if (lpSpanX >= 2 && lpSpanY >= 2) {
+                if (lpSpanX > 1 || lpSpanY > 1) {
                     isEnlarged = true;
                 }
             }
         }
+        mIsEnlarged = isEnlarged;
 
         if (isEnlarged) {
             if (invalidateDelegate instanceof FolderIcon fi && fi.getMeasuredHeight() > 0) {
@@ -285,7 +287,13 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     public boolean isHyperOsRoundedSquare() {
-        return mIsHyperOsLayout || mIsHyperOsStyle;
+        return mIsHyperOsLayout || mIsHyperOsStyle || mIsEnlarged;
+    }
+
+    public float getRoundedCornerRadiusPx() {
+        float w = (previewWidth > 0 ? previewWidth : previewSize) * mScale;
+        float h = (previewHeight > 0 ? previewHeight : previewSize) * mScale;
+        return Math.min(w, h) * HYPEROS_CORNER_RADIUS_RATIO;
     }
 
     public void updateFolderStyle(int style) {
@@ -295,7 +303,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
         invalidate();
     }
 
-    void getBounds(Rect outBounds) {
+    public void getBounds(Rect outBounds) {
         int top = basePreviewOffsetY;
         int left = basePreviewOffsetX;
         int right = left + (previewWidth > 0 ? previewWidth : previewSize);
@@ -304,7 +312,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     int getContentOffsetX() {
-        if (mIsHyperOsLayout) {
+        if (mIsHyperOsLayout || mIsEnlarged) {
             return basePreviewOffsetX;
         }
         int w = previewWidth > 0 ? previewWidth : previewSize;
@@ -312,7 +320,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     int getContentOffsetY() {
-        if (mIsHyperOsLayout) {
+        if (mIsHyperOsLayout || mIsEnlarged) {
             return basePreviewOffsetY;
         }
         int h = previewHeight > 0 ? previewHeight : previewSize;

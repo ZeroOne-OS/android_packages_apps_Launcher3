@@ -141,9 +141,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         float initialHeight = mPreviewBackground.getScaledHeight() * scaleRelativeToDragLayer;
 
         // Match size/scale of icons in the preview
-        boolean isEnlargedIcon = mFolderIcon.mInfo != null
-                && mFolderIcon.mInfo.spanX > 1
-                && mFolderIcon.mInfo.spanY > 1;
+        boolean isEnlargedIcon = mFolderIcon.isEnlarged();
         boolean isCoverStyle = mFolderIcon.getFolderStyle() == LauncherSettings.Favorites.FOLDER_STYLE_COVER;
 
         float initialScale;

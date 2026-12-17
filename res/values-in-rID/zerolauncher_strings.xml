@@ -141,6 +141,7 @@
     <string name="zl_home_folder_blur_intensity">Intensitas blur folder</string>
     <string name="zl_home_folder_blur_intensity_summary">Atur tingkat blur untuk gaya Glass, iOS 18, dan HyperOS pada folder</string>
     <string name="action_enlarge">Perbesar</string>
+    <string name="action_resize_folder">Ubah ukuran</string>
     <string name="action_minimize">Perkecil</string>
     <string name="action_customize_folder">Sesuaikan</string>
     <string name="folder_style_picker_title">Gaya Folder</string>

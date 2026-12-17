@@ -59,6 +59,7 @@ import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.customization.IconPickerBottomSheet;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.folder.FolderIcon;
+import com.android.launcher3.folder.FolderResizeFrame;
 import com.android.launcher3.folder.FolderStylePickerSheet;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesRenameDialogViewModel;
 import com.android.launcher3.icons.pack.IconPackManager;
@@ -658,7 +659,6 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 }
                 if ((itemInfo.itemType != LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT)
                         && (itemInfo.itemType != LauncherSettings.Favorites.ITEM_TYPE_APPLICATION)
-                        && (itemInfo.itemType != LauncherSettings.Favorites.ITEM_TYPE_FOLDER)
                         && !(itemInfo instanceof WorkspaceItemInfo)) {
                     return null;
                 }
@@ -785,6 +785,9 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 if (originalView == null) {
                     return null;
                 }
+                if (itemInfo.itemType == LauncherSettings.Favorites.ITEM_TYPE_FOLDER) {
+                    return null;
+                }
                 if (itemInfo.spanX != 2 || itemInfo.spanY != 2) {
                     return null;
                 }
@@ -833,6 +836,46 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
             }
             mTarget.getModelWriter().updateItemInDatabase(mItemInfo);
             AbstractFloatingView.closeAllOpenViews(mTarget);
+        }
+    }
+
+    public static final Factory<Launcher> RESIZE_FOLDER =
+            (context, itemInfo, originalView) -> {
+                if (originalView == null
+                        || itemInfo.itemType != LauncherSettings.Favorites.ITEM_TYPE_FOLDER
+                        || itemInfo.container != LauncherSettings.Favorites.CONTAINER_DESKTOP
+                        || LauncherPrefs.WORKSPACE_LOCK.get(context)) {
+                    return null;
+                }
+                return new ResizeFolder(context, itemInfo, originalView);
+            };
+
+    public static class ResizeFolder extends SystemShortcut<Launcher> {
+        public ResizeFolder(Launcher target, ItemInfo itemInfo, @NonNull View originalView) {
+            super(R.drawable.ic_enlarge, R.string.action_resize_folder, target, itemInfo,
+                    originalView);
+        }
+
+        @Override
+        public void onClick(View view) {
+            Workspace<?> workspace = mTarget.getWorkspace();
+            CellLayout layout = workspace.getScreenWithId(mItemInfo.screenId);
+            if (layout == null) {
+                return;
+            }
+            FolderIcon folderIcon = mOriginalView instanceof FolderIcon
+                    ? (FolderIcon) mOriginalView
+                    : null;
+            if (folderIcon == null) {
+                View cellView = layout.getChildAt(mItemInfo.cellX, mItemInfo.cellY);
+                if (cellView instanceof FolderIcon) {
+                    folderIcon = (FolderIcon) cellView;
+                }
+            }
+            if (folderIcon == null) {
+                return;
+            }
+            FolderResizeFrame.showForFolder(folderIcon, layout);
         }
     }
 
