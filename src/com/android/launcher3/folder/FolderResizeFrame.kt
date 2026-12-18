@@ -12,7 +12,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.HapticFeedbackConstants
@@ -64,8 +63,7 @@ class FolderResizeFrame(
     private val strokeWidthPx: Float = 2.5f * density
     private val pillLongPx: Float = 22f * density
     private val pillShortPx: Float = 5f * density
-    private val cornerGripLenPx: Float = 16f * density
-    private val cornerGripStrokePx: Float = 4f * density
+    private val cornerGripStrokePx: Float = 4.5f * density
 
     private val accentColor: Int = Themes.getAttrColor(context, R.attr.workspaceAccentColor)
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -114,7 +112,8 @@ class FolderResizeFrame(
     private val frameRect = RectF()
     private val handleRect = RectF()
     private val badgeRect = RectF()
-    private val cornerPath = Path()
+    private val cornerArcRect = RectF()
+    private val hitRect = Rect()
     private val tempRect = Rect()
     private val previewBounds = Rect()
     private val exclusionRects = listOf(Rect(), Rect())
@@ -236,16 +235,31 @@ class FolderResizeFrame(
     }
 
     private fun drawBottomRightCornerGrip(canvas: Canvas, rect: RectF, radius: Float) {
-        val gripR = max(8f * density, radius * 0.72f)
-        val right = rect.right + 1.5f * density
-        val bottom = rect.bottom + 1.5f * density
-        cornerPath.reset()
-        cornerPath.moveTo(right, bottom - gripR - cornerGripLenPx * 0.35f)
-        cornerPath.lineTo(right, bottom - gripR)
-        cornerPath.quadTo(right, bottom, right - gripR, bottom)
-        cornerPath.lineTo(right - gripR - cornerGripLenPx * 0.35f, bottom)
-        canvas.drawPath(cornerPath, cornerGripPaint)
-        canvas.drawPath(cornerPath, cornerGripInnerPaint)
+        // Exact concentric circular arc matching drawRoundRect(rect, radius, radius):
+        // bottom-right corner circle is centered at (rect.right - radius, rect.bottom - radius)
+        // with radius = radius, spanning 0 deg (right edge) to 90 deg (bottom edge).
+        val cx = rect.right - radius
+        val cy = rect.bottom - radius
+        cornerArcRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        canvas.drawArc(cornerArcRect, 6f, 78f, false, cornerGripPaint)
+        canvas.drawArc(cornerArcRect, 6f, 78f, false, cornerGripInnerPaint)
+    }
+
+    private fun handleTouchDown(ev: MotionEvent): Boolean {
+        val x = ev.x.toInt()
+        val y = ev.y.toInt()
+        getHitRect(hitRect)
+        // Allow a small outer tolerance around the frame padding while strictly rejecting
+        // touches outside the folder so tapping anywhere outside exits resize mode.
+        val slop = (6f * density).roundToInt()
+        hitRect.inset(-slop, -slop)
+        if (!hitRect.contains(x, y)) return false
+        if (beginResizeIfPointInRegion(x - left, y - top)) {
+            xDown = x
+            yDown = y
+            return true
+        }
+        return false
     }
 
     private fun beginResizeIfPointInRegion(x: Int, y: Int): Boolean {
@@ -552,13 +566,8 @@ class FolderResizeFrame(
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
         if (launcher.dragController.isDragging) return false
-        val action = ev.action
-        val x = ev.x.toInt()
-        val y = ev.y.toInt()
-        if (action == MotionEvent.ACTION_DOWN) {
-            xDown = x
-            yDown = y
-            if (beginResizeIfPointInRegion(x - left, y - top)) {
+        if (ev.action == MotionEvent.ACTION_DOWN) {
+            if (handleTouchDown(ev)) {
                 return true
             }
             close(true)
@@ -574,7 +583,7 @@ class FolderResizeFrame(
         val y = ev.y.toInt()
 
         when (action) {
-            MotionEvent.ACTION_DOWN -> return beginResizeIfPointInRegion(x - left, y - top)
+            MotionEvent.ACTION_DOWN -> return handleTouchDown(ev)
             MotionEvent.ACTION_MOVE -> {
                 if (isDraggingHandle) {
                     visualizeResizeForDelta(x - xDown, y - yDown)
