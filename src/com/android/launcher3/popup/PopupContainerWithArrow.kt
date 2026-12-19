@@ -44,6 +44,7 @@ import com.android.launcher3.views.ActivityContext
 import java.util.Optional
 import java.util.stream.Collectors
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * A container for shortcuts to deep links associated with an app.
@@ -254,19 +255,13 @@ private constructor(
         systemShortcuts: List<SystemShortcut<*>>
     ) {
         val collapsibleSystemShortcuts = getCollapsibleSystemShortcuts(systemShortcuts)
-        // If total shortcuts over threshold, collapse system shortcuts to single row
-        addSystemShortcutsIconsOnly(collapsibleSystemShortcuts)
+        // If total shortcuts over threshold, collapse system shortcuts to single row. The row
+        // stays one line: with many shortcuts the icons shrink to fit the screen, since the popup
+        // is otherwise wider than the screen and gets cut off on both sides.
+        val iconSize = systemShortcutIconSize(collapsibleSystemShortcuts.size)
+        addSystemShortcutsIconsOnly(collapsibleSystemShortcuts, iconSize)
         // May need to recalculate row width
-        containerWidth =
-            max(
-                    containerWidth.toDouble(),
-                    (collapsibleSystemShortcuts.size *
-                            resources.getDimensionPixelSize(
-                                R.dimen.system_shortcut_header_icon_touch_size
-                            ))
-                        .toDouble(),
-                )
-                .toInt()
+        containerWidth = max(containerWidth, collapsibleSystemShortcuts.size * iconSize)
         val nonCollapsibleSystemShortcuts =
             systemShortcuts
                 .stream()
@@ -311,10 +306,32 @@ private constructor(
         }
     }
 
-    private fun addSystemShortcutsIconsOnly(systemShortcuts: List<SystemShortcut<*>>) {
+    /**
+     * The touch size of each icon in the collapsed row: the default size, or less when that many
+     * icons at the default size do not fit in the screen width minus a margin on each side.
+     */
+    private fun systemShortcutIconSize(iconCount: Int): Int {
+        val touchSize = resources.getDimensionPixelSize(R.dimen.system_shortcut_header_icon_touch_size)
+        if (iconCount <= 0) return touchSize
+        val screenWidth =
+            mActivityContext?.deviceProfile?.deviceProperties?.availableWidthPx
+                ?: resources.displayMetrics.widthPixels
+        val edgeMargin = (COMPACT_ROW_EDGE_MARGIN_DP * resources.displayMetrics.density).toInt()
+        val maxRowWidth = screenWidth - 2 * edgeMargin
+        return min(touchSize, maxRowWidth / iconCount)
+    }
+
+    private fun addSystemShortcutsIconsOnly(
+        systemShortcuts: List<SystemShortcut<*>>,
+        iconSize: Int,
+    ) {
         if (systemShortcuts.isEmpty()) {
             return
         }
+        val compact =
+            iconSize < resources.getDimensionPixelSize(R.dimen.system_shortcut_header_icon_touch_size)
+        val iconPadding =
+            max(0, (iconSize - resources.getDimensionPixelSize(R.dimen.system_shortcut_icon_size)) / 2)
 
         systemShortcutContainer = inflateAndAdd(R.layout.system_shortcut_icons_container, this)
 
@@ -328,12 +345,19 @@ private constructor(
                 shortcutIconLayout = R.layout.system_shortcut_icon_only_end
                 shouldAppendSpacer = false
             }
-            initializeSystemShortcut(
-                shortcutIconLayout,
-                systemShortcutContainer,
-                systemShortcuts[i],
-                shouldAppendSpacer,
-            )
+            val view =
+                initializeSystemShortcut(
+                    shortcutIconLayout,
+                    systemShortcutContainer,
+                    systemShortcuts[i],
+                    shouldAppendSpacer,
+                )
+            if (compact) {
+                // The start/end paddings are made for the default size; centre the icon instead
+                view.layoutParams.width = iconSize
+                view.layoutParams.height = iconSize
+                view.setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+            }
         }
     }
 
@@ -408,6 +432,9 @@ private constructor(
 
     companion object {
         private const val SHORTCUT_COLLAPSE_THRESHOLD = 6
+
+        /** Space kept between the collapsed shortcut row and each screen edge */
+        private const val COMPACT_ROW_EDGE_MARGIN_DP = 12
 
         /** Returns true if we can show the container. */
         @Deprecated("Left here since some dependent projects are using this method")
