@@ -140,6 +140,9 @@
     <string name="zl_home_folder_style_hyperos_summary">Folder kotak membulat buram ala HyperOS dengan 3 ikon buka langsung &amp; kluster mini 2x2 saat diperbesar</string>
     <string name="zl_home_folder_blur_intensity">Intensitas blur folder</string>
     <string name="zl_home_folder_blur_intensity_summary">Atur tingkat blur untuk gaya Glass, iOS 18, dan HyperOS pada folder</string>
+    <string name="zl_home_blur_engine_category">Mesin blur</string>
+    <string name="zl_home_realtime_blur_title">Blur real-time SurfaceFlinger</string>
+    <string name="zl_home_realtime_blur_summary">Gunakan blur GPU SurfaceFlinger secara langsung untuk dok, pil pencarian, dan folder alih-alih blur wallpaper statis tersimpan (beban GPU lebih tinggi di 120Hz)</string>
     <string name="action_enlarge">Perbesar</string>
     <string name="action_resize_folder">Ubah ukuran</string>
     <string name="action_minimize">Perkecil</string>

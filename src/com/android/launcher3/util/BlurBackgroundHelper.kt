@@ -70,8 +70,9 @@ constructor() {
     }
 
     /**
-     * Draws a blurred slice of the static wallpaper inside the closed folder's rounded-square
-     * bounds with zero SurfaceFlinger blur overhead. Returns true if wallpaper blur was drawn.
+     * Draws blur inside the closed folder's rounded-square bounds (either cached static wallpaper
+     * blur or real-time SurfaceFlinger blur depending on user preference / live wallpaper).
+     * Returns true if blur was drawn.
      */
     open fun drawClosedFolderWallpaperBlur(
         canvas: Canvas,
@@ -82,4 +83,7 @@ constructor() {
         bottom: Float,
         cornerRadiusPx: Float,
     ): Boolean = false
+
+    /** Hides any real-time SurfaceFlinger blur region associated with a closed folder view. */
+    open fun hideClosedFolderBlur(host: View) {}
 }

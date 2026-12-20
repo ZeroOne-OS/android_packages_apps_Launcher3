@@ -16,6 +16,7 @@
 
 package com.android.launcher3.util
 
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -33,22 +34,27 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
+import android.view.ViewParent
 import androidx.core.graphics.ColorUtils
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.anim.Motion
 import com.android.launcher3.dagger.ActivityContextSingleton
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
+import com.android.launcher3.statemanager.StateManager
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE
 import com.android.launcher3.views.ActivityContext
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import javax.inject.Inject
 import javax.inject.Named
+import kotlin.math.roundToInt
 
 /**
  * Quickstep implementation of the helper class that creates and updates the blur drawable used
@@ -79,11 +85,18 @@ constructor(
     private val workspaceBlurRenderNode = RenderNode("workspaceBlur")
     private val workspaceBlurRenderNodeOutline = Outline()
     private val bounds = Rect()
-    // The dock and search pills this helper gave a background, so a wallpaper change can give
-    // them the background that fits it (blurred static wallpaper, or the cross-window blur)
-    private data class DockPill(val style: String, val cornerRadiusPx: Float)
+    // The dock and search pills this helper gave a background, so a wallpaper or blur-mode change
+    // can give them the background that fits it (blurred static wallpaper, or cross-window SF blur)
+    private data class DockPill(
+        val style: String,
+        val cornerRadiusPx: Float,
+        val effectiveAlpha: Float = 1f,
+        val visible: Boolean = true,
+    )
     private val dockPills = WeakHashMap<View, DockPill>()
     private val closedFolderViews = WeakHashMap<View, Unit>()
+    private val closedFolderBlurDrawables = WeakHashMap<View, BackgroundBlurDrawable>()
+    private val closedFolderAttachListeners = WeakHashMap<View, View.OnAttachStateChangeListener>()
     private val closedFolderBlurPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val closedFolderShaderMatrix = Matrix()
     private val closedFolderRect = RectF()
@@ -92,6 +105,40 @@ constructor(
     private val closedFolderRedraw = Runnable { invalidateClosedFolders() }
     private var wallpaperCallbacksRegistered = false
     private var offsetListenerRegistered = false
+    private var stateListenerRegistered = false
+    private var isRecordingWorkspaceBlur = false
+
+    @Volatile
+    private var realtimeHomeBlur: Boolean = readRealtimeHomeBlur()
+
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == LauncherPrefs.REALTIME_HOME_BLUR.sharedPrefKey) {
+            val next = readRealtimeHomeBlur()
+            if (next != realtimeHomeBlur) {
+                realtimeHomeBlur = next
+                MAIN_EXECUTOR.execute { onRealtimeBlurPrefChanged() }
+            }
+        }
+    }
+
+    init {
+        runCatching {
+            LauncherPrefs.getPrefs(context).registerOnSharedPreferenceChangeListener(prefChangeListener)
+        }
+    }
+
+    private fun readRealtimeHomeBlur(): Boolean = try {
+        LauncherPrefs.REALTIME_HOME_BLUR.get(context)
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun onRealtimeBlurPrefChanged() {
+        if (!realtimeHomeBlur && BlurredWallpaper.isStatic(context)) {
+            clearClosedFolderBlurDrawables()
+        }
+        reapplyDockPills()
+    }
 
     private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
         if (!isFolderBlurEnabled()) null
@@ -126,8 +173,13 @@ constructor(
 
         val canvas =
             workspaceBlurRenderNode.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
-        dragLayer.draw(canvas)
-        workspaceBlurRenderNode.endRecording()
+        isRecordingWorkspaceBlur = true
+        try {
+            dragLayer.draw(canvas)
+        } finally {
+            isRecordingWorkspaceBlur = false
+            workspaceBlurRenderNode.endRecording()
+        }
         workspaceBlurRenderNode.setPosition(0, 0, dragLayer.getWidth(), dragLayer.getHeight())
 
         openFolders.forEach { it.visibility = View.VISIBLE; it.invalidate() }
@@ -313,10 +365,20 @@ constructor(
     }
 
     override fun applyDockPillBackground(view: View, style: String, cornerRadiusPx: Float) {
-        dockPills[view] = DockPill(style, cornerRadiusPx)
+        val prev = dockPills[view]
+        dockPills[view] = DockPill(
+            style = style,
+            cornerRadiusPx = cornerRadiusPx,
+            effectiveAlpha = prev?.effectiveAlpha ?: 1f,
+            visible = prev?.visible ?: (view.isShown && view.alpha > 0.02f),
+        )
+        // Always release any prior SF cross-window blur region before swapping view.background so
+        // ViewRootImpl's Aggregator never retains a stale blur region when switching to cached mode.
+        view.background?.let { extractBlurLayer(it)?.setVisible(false, false) }
+
         val targetRadius = scaledDockBlurRadius(style)
         val blurEnabled = isDockBlurEnabled(style)
-        if (blurEnabled && BlurredWallpaper.isStatic(context)) {
+        if (blurEnabled && !realtimeHomeBlur && BlurredWallpaper.isStatic(context)) {
             // Behind the dock there is only the wallpaper: draw it blurred here, so the launcher
             // window keeps no blur region for SurfaceFlinger to compose on the GPU every frame.
             registerWallpaperCallbacks()
@@ -365,13 +427,14 @@ constructor(
     ) {
         val dockBlurEnabled = isDockBlurEnabled(style)
         val bg = view.background
-        val wantWallpaperBlur = dockBlurEnabled && BlurredWallpaper.isStatic(context)
+        val wantWallpaperBlur =
+            dockBlurEnabled && !realtimeHomeBlur && BlurredWallpaper.isStatic(context)
         if (bg == null) {
             applyDockPillBackground(view, style, cornerRadiusPx)
         } else if (wantWallpaperBlur && extractWallpaperBlurLayer(bg) == null) {
             applyDockPillBackground(view, style, cornerRadiusPx)
         } else if (!wantWallpaperBlur && extractWallpaperBlurLayer(bg) != null) {
-            // The wallpaper became live or unreadable, or blur was turned off
+            // Real-time SF blur was enabled, the wallpaper became live/unreadable, or blur is off
             applyDockPillBackground(view, style, cornerRadiusPx)
         } else if (dockBlurEnabled && !hasBlurLayer(bg)) {
             // View may have received fallback surface before ViewRootImpl was ready; upgrade now.
@@ -379,7 +442,7 @@ constructor(
                 applyDockPillBackground(view, style, cornerRadiusPx)
             }
         }
-        dockPills[view] = DockPill(style, cornerRadiusPx)
+        dockPills[view] = DockPill(style, cornerRadiusPx, effectiveAlpha, visible)
         val currentBg = view.background ?: return
         DockStyle.updateSurfaceCornerRadius(currentBg, cornerRadiusPx)
         val clampedAlpha = effectiveAlpha.coerceIn(0f, 1f)
@@ -446,45 +509,193 @@ constructor(
         bottom: Float,
         cornerRadiusPx: Float,
     ): Boolean {
-        if (!host.isAttachedToWindow || !isFolderBlurEnabled() || !BlurredWallpaper.isStatic(context)) {
+        if (!host.isAttachedToWindow || !isFolderBlurEnabled()) {
+            hideClosedFolderBlur(host)
             return false
         }
         val radius = effectiveFolderBlurRadius().toInt()
         if (radius <= 0) {
+            hideClosedFolderBlur(host)
             return false
         }
         closedFolderViews[host] = Unit
         registerWallpaperCallbacks()
-        val blurred = BlurredWallpaper.get(context, radius, closedFolderRedraw) ?: return false
-        if (closedFolderShaderBitmap !== blurred.bitmap) {
-            closedFolderShaderBitmap = blurred.bitmap
-            closedFolderBlurPaint.shader = BitmapShader(
-                blurred.bitmap,
-                Shader.TileMode.CLAMP,
-                Shader.TileMode.CLAMP,
+
+        val useStaticCached = !realtimeHomeBlur && BlurredWallpaper.isStatic(context)
+        if (useStaticCached || isRecordingWorkspaceBlur) {
+            if (!isRecordingWorkspaceBlur) {
+                releaseClosedFolderBlur(host)
+            }
+            if (!BlurredWallpaper.isStatic(context)) {
+                return false
+            }
+            val blurred = BlurredWallpaper.get(context, radius, closedFolderRedraw) ?: return false
+            if (closedFolderShaderBitmap !== blurred.bitmap) {
+                closedFolderShaderBitmap = blurred.bitmap
+                closedFolderBlurPaint.shader = BitmapShader(
+                    blurred.bitmap,
+                    Shader.TileMode.CLAMP,
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            host.getLocationOnScreen(closedFolderLocation)
+            val scale = blurred.downscale * blurred.screenScale
+            closedFolderShaderMatrix.setScale(scale, scale)
+            closedFolderShaderMatrix.postTranslate(
+                blurred.screenLeft(wallpaperOffset()) - closedFolderLocation[0],
+                blurred.screenTop() - closedFolderLocation[1],
             )
+            closedFolderBlurPaint.shader?.setLocalMatrix(closedFolderShaderMatrix)
+            closedFolderRect.set(left, top, right, bottom)
+            canvas.drawRoundRect(
+                closedFolderRect,
+                cornerRadiusPx,
+                cornerRadiusPx,
+                closedFolderBlurPaint,
+            )
+            return true
         }
-        host.getLocationOnScreen(closedFolderLocation)
-        val scale = blurred.downscale * blurred.screenScale
-        closedFolderShaderMatrix.setScale(scale, scale)
-        closedFolderShaderMatrix.postTranslate(
-            blurred.screenLeft(wallpaperOffset()) - closedFolderLocation[0],
-            blurred.screenTop() - closedFolderLocation[1],
+
+        // Real-time SurfaceFlinger cross-window blur (user toggle ON, or live wallpaper fallback)
+        ensureStateListenerRegistered()
+        if (!isCurrentWorkspaceBlurState() || !host.isShown) {
+            hideClosedFolderBlur(host)
+            return false
+        }
+        val effectiveAlpha = computeEffectiveAlpha(host)
+        if (effectiveAlpha <= 0.02f) {
+            hideClosedFolderBlur(host)
+            return false
+        }
+        val blurDrawable = getOrCreateClosedFolderBlurDrawable(host) ?: return false
+        val scaledRadius = (radius * effectiveAlpha).roundToInt().coerceAtLeast(1)
+        val alphaInt = (effectiveAlpha * 255f).roundToInt().coerceIn(0, 255)
+        blurDrawable.setBounds(
+            left.roundToInt(),
+            top.roundToInt(),
+            right.roundToInt(),
+            bottom.roundToInt(),
         )
-        closedFolderBlurPaint.shader?.setLocalMatrix(closedFolderShaderMatrix)
-        closedFolderRect.set(left, top, right, bottom)
-        canvas.drawRoundRect(closedFolderRect, cornerRadiusPx, cornerRadiusPx, closedFolderBlurPaint)
+        blurDrawable.setCornerRadius(cornerRadiusPx)
+        blurDrawable.setBlurRadius(scaledRadius)
+        blurDrawable.setAlpha(alphaInt)
+        blurDrawable.setVisible(true, false)
+        blurDrawable.draw(canvas)
         return true
     }
 
+    override fun hideClosedFolderBlur(host: View) {
+        closedFolderBlurDrawables[host]?.setVisible(false, false)
+    }
+
+    private fun releaseClosedFolderBlur(host: View) {
+        closedFolderBlurDrawables.remove(host)?.setVisible(false, false)
+        closedFolderAttachListeners.remove(host)?.let { host.removeOnAttachStateChangeListener(it) }
+    }
+
+    private fun hideAllClosedFolderBlurs() {
+        closedFolderBlurDrawables.values.toList().forEach { it.setVisible(false, false) }
+    }
+
+    private fun clearClosedFolderBlurDrawables() {
+        closedFolderBlurDrawables.values.toList().forEach { it.setVisible(false, false) }
+        closedFolderBlurDrawables.clear()
+        closedFolderAttachListeners.entries.toList().forEach { (view, listener) ->
+            view.removeOnAttachStateChangeListener(listener)
+        }
+        closedFolderAttachListeners.clear()
+    }
+
+    private fun getOrCreateClosedFolderBlurDrawable(host: View): BackgroundBlurDrawable? {
+        closedFolderBlurDrawables[host]?.let { return it }
+        val viewRoot = host.viewRootImpl ?: activityContext.dragLayer.viewRootImpl ?: return null
+        val drawable = viewRoot.createBackgroundBlurDrawable()?.apply {
+            setVisible(false, false)
+        } ?: return null
+        closedFolderBlurDrawables[host] = drawable
+        if (host !in closedFolderAttachListeners) {
+            val self = WeakReference(this)
+            val listener = object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) {
+                    self.get()?.releaseClosedFolderBlur(v)
+                }
+            }
+            closedFolderAttachListeners[host] = listener
+            host.addOnAttachStateChangeListener(listener)
+        }
+        return drawable
+    }
+
+    private fun computeEffectiveAlpha(host: View): Float {
+        var alpha = host.alpha
+        if (alpha <= 0.02f) return 0f
+        val root: View = activityContext.dragLayer
+        var parent: ViewParent? = host.parent
+        while (parent is View) {
+            alpha *= parent.alpha
+            if (alpha <= 0.02f) return 0f
+            if (parent === root) break
+            parent = parent.parent
+        }
+        return alpha.coerceIn(0f, 1f)
+    }
+
+    private fun isWorkspaceBlurState(state: LauncherState): Boolean =
+        state == LauncherState.NORMAL ||
+            state == LauncherState.SPRING_LOADED ||
+            state == LauncherState.EDIT_MODE
+
+    private fun isCurrentWorkspaceBlurState(): Boolean {
+        val launcher = activityContext as? Launcher ?: return true
+        return isWorkspaceBlurState(launcher.stateManager.state)
+    }
+
+    private fun ensureStateListenerRegistered() {
+        if (stateListenerRegistered) return
+        val launcher = activityContext as? Launcher ?: return
+        stateListenerRegistered = true
+        val self = WeakReference(this)
+        launcher.stateManager.addStateListener(
+            object : StateManager.StateListener<LauncherState> {
+                override fun onStateTransitionStart(toState: LauncherState) {
+                    val helper = self.get() ?: return
+                    if (!helper.isWorkspaceBlurState(toState)) {
+                        helper.hideAllClosedFolderBlurs()
+                    }
+                }
+
+                override fun onStateTransitionComplete(finalState: LauncherState) {
+                    val helper = self.get() ?: return
+                    if (helper.isWorkspaceBlurState(finalState)) {
+                        helper.invalidateClosedFolders()
+                    } else {
+                        helper.hideAllClosedFolderBlurs()
+                    }
+                }
+            }
+        )
+    }
+
     private fun reapplyDockPills() {
+        if (!realtimeHomeBlur && BlurredWallpaper.isStatic(context)) {
+            clearClosedFolderBlurDrawables()
+        }
         dockPills.entries.toList().forEach { (view, pill) ->
             applyDockPillBackground(view, pill.style, pill.cornerRadiusPx)
+            updateDockPillBackground(
+                view,
+                pill.style,
+                pill.cornerRadiusPx,
+                pill.effectiveAlpha,
+                pill.visible,
+            )
         }
         invalidateClosedFolders()
     }
 
     private fun invalidateWallpaperPills() {
+        if (realtimeHomeBlur || !BlurredWallpaper.isStatic(context)) return
         dockPills.keys.toList().forEach { view ->
             view.background?.let { extractWallpaperBlurLayer(it)?.invalidateSelf() }
         }

@@ -755,6 +755,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mPreviewItemManager.clearAllHiddenItems();
         }
         mBackgroundIsVisible = visible;
+        if (!visible) {
+            mBackground.hideClosedFolderBlur();
+        }
         invalidate();
     }
 
@@ -1270,6 +1273,20 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                             ? R.string.apps_folder_name_format_overflow_with_dot
                             : R.string.apps_folder_name_format_overflow,
                     folder_type, title, MAX_NUM_ITEMS_IN_PREVIEW);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        mBackground.hideClosedFolderBlur();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (!isVisible) {
+            mBackground.hideClosedFolderBlur();
         }
     }
 

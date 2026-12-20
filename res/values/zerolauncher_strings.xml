@@ -153,6 +153,9 @@
     <string name="zl_home_folder_style_hyperos_summary">Smoked frosted rounded-square folders with 3 direct-launch icons &amp; mini 2x2 cluster when enlarged</string>
     <string name="zl_home_folder_blur_intensity">Folder blur intensity</string>
     <string name="zl_home_folder_blur_intensity_summary">Adjust blur strength for Glass, iOS 18, and HyperOS folders</string>
+    <string name="zl_home_blur_engine_category">Blur engine</string>
+    <string name="zl_home_realtime_blur_title">Real-time SurfaceFlinger blur</string>
+    <string name="zl_home_realtime_blur_summary">Use live GPU SurfaceFlinger blur for the dock, search pill, and folders instead of cached static wallpaper blur (higher GPU usage at 120Hz)</string>
 
     <!-- Page transition effects -->
     <string name="zl_home_page_transition">Swipe transition effect</string>

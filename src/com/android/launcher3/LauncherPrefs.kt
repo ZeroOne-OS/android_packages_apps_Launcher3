@@ -373,6 +373,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val FOLDER_STYLE = backedUpItem("pref_folder_style", "default")
         @JvmField val FOLDER_BLUR_INTENSITY = backedUpItem("pref_folder_blur_intensity", 100)
         @JvmField val FOLDER_OPACITY = backedUpItem("pref_folder_opacity", 40)
+        @JvmField val REALTIME_HOME_BLUR = backedUpItem("pref_realtime_home_blur", false)
         @JvmField val SHOW_QUICKSPACE = backedUpItem("pref_quickspace", true)
         @JvmField val SHOW_QUICKSPACE_ALT = backedUpItem("pref_quickspace_alt", false)
         @JvmField val SHOW_QUICKSPACE_CLOCK = backedUpItem("pref_quickspace_clock", true)

@@ -368,4 +368,18 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory
+        android:title="@string/zl_home_blur_engine_category"
+        launcher:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
+            android:key="pref_realtime_home_blur"
+            android:title="@string/zl_home_realtime_blur_title"
+            android:summary="@string/zl_home_realtime_blur_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
 </androidx.preference.PreferenceScreen>

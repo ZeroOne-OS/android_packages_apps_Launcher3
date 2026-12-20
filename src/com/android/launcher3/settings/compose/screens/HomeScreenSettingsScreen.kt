@@ -154,6 +154,7 @@ fun HomeScreenSettingsScreen(
         DockStyle.DEFAULT_BLUR_INTENSITY
     )
     val blurSupported = remember { BlurUtils.supportsBlursOnWindows() }
+    var realtimeHomeBlur by rememberBooleanPref("pref_realtime_home_blur", false)
     var hotseatBg by rememberBooleanPref("pref_show_hotseat_bg", false)
     var hotseatOpacity by rememberIntPref("pref_hotseat_opacity", 40)
     var folderStyle by rememberStringPref("pref_folder_style", FolderStyle.DEFAULT)
@@ -766,6 +767,21 @@ fun HomeScreenSettingsScreen(
                     onValueChange = { folderOpacity = it },
                     enabled = isStyledFolder
                 )
+            }
+
+            if (blurSupported) {
+                SettingsCard(
+                    title = stringResource(R.string.zl_home_blur_engine_category),
+                    icon = Icons.Rounded.BlurOn
+                ) {
+                    SettingSwitch(
+                        title = stringResource(R.string.zl_home_realtime_blur_title),
+                        subtitle = stringResource(R.string.zl_home_realtime_blur_summary),
+                        checked = realtimeHomeBlur,
+                        onCheckedChange = { realtimeHomeBlur = it },
+                        icon = Icons.Rounded.BlurOn
+                    )
+                }
             }
         }
     }

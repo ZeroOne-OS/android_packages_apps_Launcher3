@@ -255,7 +255,7 @@ object LayoutBackup {
             LauncherPrefs.SHOW_DRAWER_LABELS, LauncherPrefs.SHOW_HOTSEAT_BG,
             LauncherPrefs.DOCK_STYLE, LauncherPrefs.DOCK_BLUR_INTENSITY,
             LauncherPrefs.FOLDER_STYLE, LauncherPrefs.FOLDER_BLUR_INTENSITY,
-            LauncherPrefs.FOLDER_OPACITY,
+            LauncherPrefs.FOLDER_OPACITY, LauncherPrefs.REALTIME_HOME_BLUR,
             LauncherPrefs.SHOW_QUICKSPACE, LauncherPrefs.SHOW_QUICKSPACE_ALT,
             LauncherPrefs.SHOW_QUICKSPACE_CLOCK, LauncherPrefs.QUICKSPACE_CLOCK_COLOR,
             LauncherPrefs.SHOW_QUICKSPACE_PSONALITY, LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING,

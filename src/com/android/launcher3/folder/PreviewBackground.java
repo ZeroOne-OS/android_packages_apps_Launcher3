@@ -394,6 +394,12 @@ public class PreviewBackground extends DelegatedCellDrawing {
         return mBgColor;
     }
 
+    public void hideClosedFolderBlur() {
+        if (mBlurBackgroundHelper != null && mInvalidateDelegate != null) {
+            mBlurBackgroundHelper.hideClosedFolderBlur(mInvalidateDelegate);
+        }
+    }
+
     public void drawBackground(Canvas canvas) {
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(getBgColor());
@@ -443,6 +449,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
                         radius, radius, mPaint);
             }
         } else {
+            hideClosedFolderBlur();
             getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
             if (mIsGlassSurface) {
                 float inset = mStrokeWidth * 0.5f;
@@ -620,6 +627,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     private void delegateDrawing(CellLayout delegate, int cellX, int cellY) {
+        hideClosedFolderBlur();
         if (mDrawingDelegate != delegate) {
             delegate.addDelegatedCellDrawing(this);
         }
