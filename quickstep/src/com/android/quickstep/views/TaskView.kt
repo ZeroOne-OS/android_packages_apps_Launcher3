@@ -1891,6 +1891,7 @@ constructor(
     }
 
     protected fun updateFullscreenParams(fullscreenParams: FullscreenDrawParams) {
+        fullscreenParams.syncCornerRadius(context)
         recentsView?.let { fullscreenParams.setProgress(fullscreenProgress, it.scaleX, scaleX) }
     }
 

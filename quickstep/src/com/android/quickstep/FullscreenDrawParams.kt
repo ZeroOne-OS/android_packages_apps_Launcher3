@@ -40,6 +40,7 @@ constructor(
 
     private var windowCornerRadius = 0f
     var currentCornerRadius = 0f
+    private var lastCornerRadiusGen = -1
 
     init {
         updateCornerRadius(context)
@@ -47,8 +48,16 @@ constructor(
 
     /** Recomputes the start and end corner radius for the given Context. */
     fun updateCornerRadius(context: Context) {
+        lastCornerRadiusGen = TaskCornerRadius.getGeneration(context)
         taskCornerRadius = taskCornerRadiusProvider(context)
         windowCornerRadius = windowCornerRadiusProvider(context)
+    }
+
+    /** Refreshes cached corner radii only when the user changed the Recents corner style. */
+    fun syncCornerRadius(context: Context) {
+        if (TaskCornerRadius.getGeneration(context) != lastCornerRadiusGen) {
+            updateCornerRadius(context)
+        }
     }
 
     /** Sets the progress in range [0, 1] */
