@@ -227,8 +227,8 @@ private constructor(
      * @param systemShortcuts List of SystemShortcuts
      */
     private fun addAllShortcuts(deepShortcutCount: Int, systemShortcuts: List<SystemShortcut<*>>) {
-        // ZeroOne: list the system shortcuts as labelled rows whenever all the rows fit the
-        // screen height, and only collapse them to the icon row when they do not.
+        // ZeroOne: list the system shortcuts as labelled rows while all the rows fit in half the
+        // screen height, and collapse them to the compact icon row when they do not.
         if (
             deepShortcutCount + systemShortcuts.size <= SHORTCUT_COLLAPSE_THRESHOLD ||
                 rowsFitScreen(deepShortcutCount + systemShortcuts.size)
@@ -312,8 +312,8 @@ private constructor(
     }
 
     /**
-     * Whether [rowCount] shortcut rows, in their system and deep shortcut containers, fit in the
-     * available screen height less a margin above and below.
+     * Whether [rowCount] shortcut rows, in their system and deep shortcut containers, fit in
+     * [ROWS_MAX_SCREEN_FRACTION] of the available screen height less a margin above and below.
      */
     private fun rowsFitScreen(rowCount: Int): Boolean {
         val screenHeight =
@@ -321,7 +321,7 @@ private constructor(
                 ?: resources.displayMetrics.heightPixels
         val edgeMargin = COMPACT_ROW_EDGE_MARGIN_DP * resources.displayMetrics.density
         val popupHeight = shortcutHeight * rowCount + 2 * mChildContainerMargin
-        return popupHeight <= screenHeight - 2 * edgeMargin
+        return popupHeight <= (screenHeight - 2 * edgeMargin) * ROWS_MAX_SCREEN_FRACTION
     }
 
     /**
@@ -453,6 +453,9 @@ private constructor(
 
         /** Space kept between the popup and each screen edge when sizing its rows */
         private const val COMPACT_ROW_EDGE_MARGIN_DP = 12
+
+        /** Share of the screen height the popup may take before its system shortcuts collapse */
+        private const val ROWS_MAX_SCREEN_FRACTION = 0.5f
 
         /** Returns true if we can show the container. */
         @Deprecated("Left here since some dependent projects are using this method")
