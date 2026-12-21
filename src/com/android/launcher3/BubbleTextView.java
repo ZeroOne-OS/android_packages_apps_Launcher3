@@ -1023,13 +1023,58 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         super.onDraw(canvas);
     }
 
+    private final Paint mLabelPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF mLabelPillRect = new RectF();
+
     @Override
     public void onDraw(Canvas canvas) {
         drawSelectedBackgroundIfNecessary(canvas);
+        drawZeroOneLabelPillIfNeeded(canvas);
 
         super.onDraw(canvas);
         drawDotIfNecessary(canvas);
         drawRunningAppIndicatorIfNecessary(canvas);
+    }
+
+    private void drawZeroOneLabelPillIfNeeded(Canvas canvas) {
+        if (mDisplay != DISPLAY_WORKSPACE) return;
+        CharSequence text = getText();
+        if (text == null || text.length() == 0) return;
+        float textAlpha = mTextAlpha != null ? mTextAlpha.value : 1f;
+        if (textAlpha <= 0.05f) return;
+        if (!LauncherPrefs.LABEL_PILL_BACKDROP.get(getContext())) return;
+
+        android.text.Layout layout = getLayout();
+        if (layout == null || layout.getLineCount() == 0) return;
+
+        float maxLineWidth = 0f;
+        int lineCount = layout.getLineCount();
+        for (int i = 0; i < lineCount; i++) {
+            float w = layout.getLineWidth(i);
+            if (w > maxLineWidth) maxLineWidth = w;
+        }
+        if (maxLineWidth <= 0f) return;
+
+        float density = getResources().getDisplayMetrics().density;
+        float padH = 6f * density;
+        float padV = 1.5f * density;
+        float topY = getTotalPaddingTop() + layout.getLineTop(0) - padV;
+        float bottomY = getTotalPaddingTop() + layout.getLineBottom(lineCount - 1) + padV;
+        float centerX = getWidth() / 2f;
+        float halfW = Math.min((getWidth() - 4f * density) / 2f, (maxLineWidth / 2f) + padH);
+
+        // Adaptive frosted backdrop: dark smoked pill for light text, light frosted pill for dark text
+        int textCol = getCurrentTextColor();
+        float textLuma = (0.299f * Color.red(textCol)
+                + 0.587f * Color.green(textCol)
+                + 0.114f * Color.blue(textCol)) / 255f;
+        int baseRgb = textLuma > 0.55f ? 0x000E1016 : 0x00FFFFFF;
+        int baseAlpha = textLuma > 0.55f ? 0x66 : 0x76;
+        int finalAlpha = Math.round(baseAlpha * textAlpha);
+        mLabelPillPaint.setColor((finalAlpha << 24) | baseRgb);
+        mLabelPillRect.set(centerX - halfW, topY, centerX + halfW, bottomY);
+        float radius = (bottomY - topY) / 2f;
+        canvas.drawRoundRect(mLabelPillRect, radius, radius, mLabelPillPaint);
     }
 
     protected void drawSelectedBackgroundIfNecessary(Canvas canvas) {

@@ -135,6 +135,8 @@ class ZeroSettingsActivity : ComponentActivity() {
             LauncherPrefs.SHOW_HOTSEAT_BG,
             LauncherPrefs.DOCK_STYLE,
             LauncherPrefs.DOCK_BLUR_INTENSITY,
+            LauncherPrefs.DOCK_CORNER_RADIUS,
+            LauncherPrefs.LABEL_PILL_BACKDROP,
             LauncherPrefs.HOTSEAT_OPACITY,
             LauncherPrefs.FOLDER_STYLE,
             LauncherPrefs.FOLDER_BLUR_INTENSITY,

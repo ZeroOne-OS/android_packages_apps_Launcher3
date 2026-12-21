@@ -153,6 +153,8 @@ fun HomeScreenSettingsScreen(
         "pref_dock_blur_intensity",
         DockStyle.DEFAULT_BLUR_INTENSITY
     )
+    var dockCornerRadius by rememberIntPref("pref_dock_corner_radius", 100)
+    var labelPillBackdrop by rememberBooleanPref("pref_label_pill_backdrop", false)
     val blurSupported = remember { BlurUtils.supportsBlursOnWindows() }
     var realtimeHomeBlur by rememberBooleanPref("pref_realtime_home_blur", false)
     var hotseatBg by rememberBooleanPref("pref_show_hotseat_bg", false)
@@ -395,6 +397,13 @@ fun HomeScreenSettingsScreen(
                     subtitle = stringResource(R.string.zl_home_icon_labels_summary),
                     checked = desktopLabels,
                     onCheckedChange = { desktopLabels = it }
+                )
+                SettingSwitch(
+                    title = stringResource(R.string.zl_home_label_pill),
+                    subtitle = stringResource(R.string.zl_home_label_pill_summary),
+                    checked = labelPillBackdrop,
+                    onCheckedChange = { labelPillBackdrop = it },
+                    enabled = desktopLabels
                 )
                 SettingSwitch(
                     title = stringResource(R.string.auto_hide_dots),
@@ -717,6 +726,16 @@ fun HomeScreenSettingsScreen(
                         enabled = isPillDock
                     )
                 }
+                SettingSlider(
+                    title = stringResource(R.string.zl_home_dock_corner_radius),
+                    value = dockCornerRadius,
+                    min = 0,
+                    max = 100,
+                    step = 5,
+                    unit = "%",
+                    onValueChange = { dockCornerRadius = it },
+                    enabled = isPillDock
+                )
                 SettingSwitch(
                     title = stringResource(R.string.hotseat_bg_title),
                     subtitle = stringResource(R.string.hotseat_bg_summary),

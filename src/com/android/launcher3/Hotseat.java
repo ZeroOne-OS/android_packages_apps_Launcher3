@@ -489,14 +489,20 @@ public class Hotseat extends CellLayout implements Insettable {
                     && pillActive
                     && mDockPillView.getVisibility() == View.VISIBLE
                     && getShortcutsAndWidgets().getVisibility() == View.VISIBLE;
-            float dockCorner = mDockPillView.getHeight() / 2f;
+            float radiusScale = Math.max(0f, Math.min(1f,
+                    LauncherPrefs.DOCK_CORNER_RADIUS.get(getContext()) / 100f));
+            float dockCorner = (mDockPillView.getHeight() / 2f) * radiusScale;
             if (blurHelper != null) {
                 blurHelper.updateDockPillBackground(
                         mDockPillView, mDockStyle, dockCorner,
                         hostAlpha * iconsAlpha, dockVisible);
-            } else if (mDockPillView.getBackground() == null) {
-                mDockPillView.setBackground(
-                        DockStyle.createSurfaceDrawable(getContext(), mDockStyle, dockCorner, false));
+            } else {
+                if (mDockPillView.getBackground() == null) {
+                    mDockPillView.setBackground(
+                            DockStyle.createSurfaceDrawable(getContext(), mDockStyle, dockCorner, false));
+                } else {
+                    DockStyle.updateSurfaceCornerRadius(mDockPillView.getBackground(), dockCorner);
+                }
             }
         }
 

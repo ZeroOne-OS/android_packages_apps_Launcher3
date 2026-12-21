@@ -370,6 +370,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SHOW_HOTSEAT_BG = backedUpItem("pref_show_hotseat_bg", false)
         @JvmField val DOCK_STYLE = backedUpItem("pref_dock_style", "default")
         @JvmField val DOCK_BLUR_INTENSITY = backedUpItem("pref_dock_blur_intensity", 100)
+        @JvmField val DOCK_CORNER_RADIUS = backedUpItem("pref_dock_corner_radius", 100)
+        @JvmField val LABEL_PILL_BACKDROP = backedUpItem("pref_label_pill_backdrop", false)
         @JvmField val FOLDER_STYLE = backedUpItem("pref_folder_style", "default")
         @JvmField val FOLDER_BLUR_INTENSITY = backedUpItem("pref_folder_blur_intensity", 100)
         @JvmField val FOLDER_OPACITY = backedUpItem("pref_folder_opacity", 40)
