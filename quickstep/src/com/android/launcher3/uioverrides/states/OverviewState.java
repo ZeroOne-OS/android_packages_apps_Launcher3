@@ -135,8 +135,11 @@ public class OverviewState extends LauncherState {
         if (showFloatingSearch) {
             elements |= FLOATING_SEARCH_BAR;
         }
-        if (dp.getDeviceProperties().isLargeScreen() ||
-                !dp.getLauncherPrefs().get(LauncherPrefs.RECENTS_CLEAR_ALL)) {
+        // The button after the last task is left out while the action bar has one, so there is never
+        // more than one of them, nor none
+        if (dp.getDeviceProperties().isLargeScreen()
+                || !dp.getLauncherPrefs().get(LauncherPrefs.RECENTS_CLEAR_ALL)
+                || launcherUiState.isRecentsActionBarRotatedAway()) {
             elements |= CLEAR_ALL_BUTTON;
         }
         if (launcherUiState.getSplitScreenUiState().isSplitSelectActive()) {

@@ -2255,10 +2255,9 @@ public abstract class RecentsView<
             }
         }
 
-        mActionsView.updateHiddenFlags(
-                HIDDEN_NON_ZERO_ROTATION,
-                mOrientationState.shouldHideActionButtons()
-        );
+        boolean isActionBarRotatedAway = mOrientationState.shouldHideActionButtons();
+        mActionsView.updateHiddenFlags(HIDDEN_NON_ZERO_ROTATION, isActionBarRotatedAway);
+        onActionBarRotatedAway(isActionBarRotatedAway);
 
         // Recalculate DeviceProfile dependent layout.
         updateSizeAndPadding();
@@ -2270,6 +2269,11 @@ public abstract class RecentsView<
         // Reapply the current page to update page scrolls.
         setCurrentPage(mCurrentPage);
     }
+
+    /**
+     * Called when the orientation is applied, with whether it hides the bar of action buttons.
+     */
+    protected void onActionBarRotatedAway(boolean isRotatedAway) {}
 
     private void onOrientationChanged() {
         // If overview is in modal state when rotate, reset it to overview state without running
@@ -2462,6 +2466,12 @@ public abstract class RecentsView<
 
         // Clear all button alpha was set by the previous line.
         mActionsView.getIndexScrollAlpha().updateValue(1 - mClearAllButton.getScrollAlpha());
+        if (mMemInfoView != null) {
+            // Turned with a landscape app, the last page can end where the memory line is
+            mMemInfoView.setAlpha(MemInfoView.ALPHA_INDEX_SCROLL,
+                    mOrientationState.shouldHideActionButtons()
+                            ? 1 - mClearAllButton.getScrollAlpha() : 1);
+        }
     }
 
     @Override
@@ -6285,11 +6295,20 @@ public abstract class RecentsView<
         }
     }
 
+    /**
+     * Whether a task at {@code dist} from the center is on the side of the older ones, which the iOS and
+     * OxygenOS styles stack. That side depends on the orientation: it is the other one when the
+     * phone is turned to 270 degrees.
+     */
+    private boolean isOnOlderSide(float dist) {
+        return mIsRtl ? dist < 0 : dist > 0;
+    }
+
     private void applyIOSStyle(TaskView tv, View child, float dist, float absDist, 
                              float childSize, float baseScale, float overlapFactor) {
         float currentTrans = tv.getPrimaryTaskOffsetTranslationProperty().get(tv);
 
-        if (dist < 0) {
+        if (isOnOlderSide(dist)) {
             float stapleDistance = childSize * 0.1f;
             if (absDist > stapleDistance) {
                 float excess = absDist - stapleDistance;
@@ -6298,7 +6317,7 @@ public abstract class RecentsView<
                 float targetVisualDist = stapleDistance + squish;
                 float pullBack = absDist - targetVisualDist;
                 
-                float overlapTrans = pullBack * overlapFactor;
+                float overlapTrans = (dist > 0 ? -pullBack : pullBack) * overlapFactor;
 
                 tv.getPrimaryTaskOffsetTranslationProperty().set(tv, currentTrans + overlapTrans);
 
@@ -6333,7 +6352,7 @@ public abstract class RecentsView<
                                 float childSize, float baseScale, float overlapFactor) {
         float currentTrans = tv.getPrimaryTaskOffsetTranslationProperty().get(tv);
 
-        if (dist < 0) {
+        if (isOnOlderSide(dist)) {
             float stapleDistance = 0f;
             if (absDist > stapleDistance) {
                 float excess = absDist - stapleDistance;
@@ -6342,7 +6361,7 @@ public abstract class RecentsView<
                 float targetVisualDist = stapleDistance + squish;
                 float pullBack = absDist - targetVisualDist;
 
-                float overlapTrans = pullBack * overlapFactor;
+                float overlapTrans = (dist > 0 ? -pullBack : pullBack) * overlapFactor;
 
                 tv.getPrimaryTaskOffsetTranslationProperty().set(tv, currentTrans + overlapTrans);
 
@@ -6505,22 +6524,22 @@ public abstract class RecentsView<
 
         if (mRecentsStyle.equals("ios")) {
             float stapleDistance = childSize * 0.1f;
-            if (dist >= 0 || absDist <= stapleDistance) {
+            if (!isOnOlderSide(dist) || absDist <= stapleDistance) {
                 return 0f;
             }
             float excess = absDist - stapleDistance;
             float squish = Math.min(excess, (float) (Math.log10(1 + excess) * 45f));
             float pullBack = absDist - (stapleDistance + squish);
-            return pullBack * overlapFactor;
+            return (dist > 0 ? -pullBack : pullBack) * overlapFactor;
         }
 
         if (mRecentsStyle.equals("oxygen")) {
-            if (dist >= 0 || absDist <= 0f) {
+            if (!isOnOlderSide(dist)) {
                 return 0f;
             }
             float squish = Math.min(absDist, (float) (Math.sqrt(absDist) * 7.5f));
             float pullBack = absDist - squish;
-            return pullBack * overlapFactor;
+            return (dist > 0 ? -pullBack : pullBack) * overlapFactor;
         }
 
         return 0f;

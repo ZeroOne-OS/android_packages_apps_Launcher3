@@ -34,6 +34,7 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
+import com.android.launcher3.LauncherUiState;
 import com.android.launcher3.desktop.DesktopRecentsTransitionController;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.statehandlers.DepthController;
@@ -174,7 +175,10 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
             setOverviewGridEnabled(false);
         }
 
-        if (!finalState.isRecentsViewVisible) {
+        if (finalState.isRecentsViewVisible) {
+            // The orientation can change while the transition runs
+            syncClearAllButton();
+        } else {
             // Clean-up logic that occurs when recents is no longer in use/visible.
             reset();
         }
@@ -194,11 +198,35 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
     public void setOverviewStateEnabled(boolean enabled) {
         super.setOverviewStateEnabled(enabled);
         if (enabled) {
-            LauncherState state = getStateManager().getState();
-            boolean hasClearAllButton = (state.getVisibleElements(mContainer.getLauncherUiState())
-                            & CLEAR_ALL_BUTTON) != 0;
-            setDisallowScrollToClearAll(!hasClearAllButton);
+            setDisallowScrollToClearAll(!hasClearAllButton());
         }
+    }
+
+    private boolean hasClearAllButton() {
+        return getStateManager().getState().areElementsVisible(
+                mContainer.getLauncherUiState(), CLEAR_ALL_BUTTON);
+    }
+
+    @Override
+    protected void onActionBarRotatedAway(boolean isRotatedAway) {
+        super.onActionBarRotatedAway(isRotatedAway);
+        LauncherUiState uiState = mContainer.getLauncherUiState();
+        if (uiState.isRecentsActionBarRotatedAway() == isRotatedAway) {
+            return;
+        }
+        uiState.setRecentsActionBarRotatedAway(isRotatedAway);
+        // Turned while it is open: the Clear all button moves between the bar and the last page. A
+        // transition sets it for the state it goes to, and syncClearAllButton() when it is done.
+        if (getStateManager().getState().isRecentsViewVisible
+                && !getStateManager().isInTransition()) {
+            syncClearAllButton();
+        }
+    }
+
+    private void syncClearAllButton() {
+        boolean hasClearAllButton = hasClearAllButton();
+        getClearAllButton().setVisibilityAlpha(hasClearAllButton ? 1 : 0);
+        setDisallowScrollToClearAll(!hasClearAllButton);
     }
 
     @Override

@@ -59,7 +59,7 @@ class MemInfoView(context: Context, attrs: AttributeSet?) :
     private val memInfo = ActivityManager.MemoryInfo()
 
     private val multiValueAlpha =
-        MultiValueAlpha(this, 2).apply { setUpdateVisibility(true) }
+        MultiValueAlpha(this, 3).apply { setUpdateVisibility(true) }
 
     private val totalResult: String = formatTotalMemory()
     private val memInfoText: String = context.resources.getString(R.string.meminfo_text)
@@ -231,6 +231,7 @@ class MemInfoView(context: Context, attrs: AttributeSet?) :
 
         private const val ALPHA_STATE_CTRL = 0
         const val ALPHA_FS_PROGRESS = 1
+        const val ALPHA_INDEX_SCROLL = 2
 
         @JvmField
         val STATE_CTRL_ALPHA: FloatProperty<MemInfoView> =

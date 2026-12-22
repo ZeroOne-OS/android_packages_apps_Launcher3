@@ -30,6 +30,12 @@ class LauncherUiState {
 
     @Volatile var launcherState: LauncherState = LauncherState.NORMAL
     @Volatile var isOverlayShown = false
+
+    /**
+     * Recents is turned with a landscape app while Launcher itself stays in portrait, so its bar of
+     * action buttons would be sideways and is hidden.
+     */
+    @Volatile var isRecentsActionBarRotatedAway = false
     @Volatile var taskbarAlignmentChannelAlpha = 0f
 
     val splitScreenUiState = SplitScreenUiState()
