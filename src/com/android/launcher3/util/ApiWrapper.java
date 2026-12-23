@@ -21,6 +21,7 @@ import static com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_HOME
 import android.app.ActivityOptions;
 import android.app.Person;
 import android.app.role.RoleManager;
+import android.content.ClipDescription;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.LauncherActivityInfo;
@@ -30,6 +31,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Process;
 import android.os.UserHandle;
+import android.view.Display;
 import android.view.DragAndDropPermissions;
 import android.view.DragEvent;
 import android.view.SurfaceControlViewHost;
@@ -38,7 +40,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.launcher3.BaseActivity;
-import com.android.launcher3.BuildConfig;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.dagger.ApplicationContext;
@@ -108,7 +109,7 @@ public class ApiWrapper {
                 : getAppMarketActivityIntent(packageName, user);
     }
 
-    private static Intent createMarketIntent(String packageName) {
+    private Intent createMarketIntent(String packageName) {
         return new Intent(Intent.ACTION_VIEW)
                 .setData(new Uri.Builder()
                         .scheme("market")
@@ -116,7 +117,7 @@ public class ApiWrapper {
                         .appendQueryParameter("id", packageName)
                         .build())
                 .putExtra(Intent.EXTRA_REFERRER, new Uri.Builder().scheme("android-app")
-                        .authority(BuildConfig.APPLICATION_ID).build());
+                        .authority(mContext.getPackageName()).build());
     }
 
     /**
@@ -187,6 +188,31 @@ public class ApiWrapper {
     /** Returns permissions obtained from the specified drag event. */
     public @Nullable DragAndDropPermissions requestDragAndDropPermissions(DragEvent event) {
         return null;
+    }
+
+    /** Returns whether the specified description contains any content URIs. */
+    public @Nullable Boolean hasContentUri(@Nullable ClipDescription description) {
+        return null;
+    }
+
+    /** Returns the input source from the specified drag [event]. */
+    public @Nullable Integer getInputSource(DragEvent event) {
+        return null;
+    }
+
+    /** Returns the meta state from the specified drag [event]. */
+    public @Nullable Integer getMetaState(DragEvent event) {
+        return null;
+    }
+
+    /** Returns the authority of the external storage provider. */
+    public @Nullable String getExternalStorageProviderAuthority() {
+        return null;
+    }
+
+    /** Returns whether the display is a built-in one. */
+    public boolean isInternalDisplay(@Nullable Display display) {
+        return false;
     }
 
     private static class NoopDrawable extends ColorDrawable {

@@ -160,8 +160,7 @@ class OrientationTouchTransformer {
      * @see #enableMultipleRegions(boolean, LauncherDisplayInfo)
      */
     void createOrAddTouchRegion(LauncherDisplayInfo info, String reason) {
-        mCachedDisplayInfo = new CachedDisplayInfo(info.currentSize, info.rotation,
-                info.getDensityDpi());
+        mCachedDisplayInfo = new CachedDisplayInfo(info.currentSize, info.rotation);
 
         if (mQuickStepStartingRotation > QUICKSTEP_ROTATION_UNINITIALIZED
                 && mCachedDisplayInfo.rotation == mQuickStepStartingRotation) {
@@ -226,8 +225,7 @@ class OrientationTouchTransformer {
                     + " reason=" + reason);
         }
 
-        mCachedDisplayInfo = new CachedDisplayInfo(region.currentSize, region.rotation,
-                region.getDensityDpi());
+        mCachedDisplayInfo = new CachedDisplayInfo(region.currentSize, region.rotation);
         OrientationRectF regionToKeep = mSwipeTouchRegions.get(mCachedDisplayInfo);
         if (regionToKeep == null) {
             regionToKeep = createRegionForDisplay(region, reason);

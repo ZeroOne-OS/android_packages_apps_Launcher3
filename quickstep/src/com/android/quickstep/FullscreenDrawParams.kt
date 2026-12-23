@@ -21,6 +21,7 @@ import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.util.SafeCloseable
 import com.android.launcher3.views.ActivityContext
+import com.android.quickstep.util.SplitCornerRadiusUtil
 import com.android.quickstep.util.TaskCornerRadius
 import com.android.systemui.shared.system.QuickStepContract
 
@@ -32,15 +33,18 @@ open class FullscreenDrawParams
 @JvmOverloads
 constructor(
     context: Context,
-    private val taskCornerRadiusProvider: (Context) -> Float = ::computeTaskCornerRadius,
     private val windowCornerRadiusProvider: (Context) -> Float = ::computeWindowCornerRadius,
+    private val taskCornerRadiusProvider: (Context) -> Float = ::computeTaskCornerRadius,
 ) : SafeCloseable {
     var taskCornerRadius = 0f
         private set
 
-    private var windowCornerRadius = 0f
+    var windowCornerRadius = 0f
     var currentCornerRadius = 0f
     private var lastCornerRadiusGen = -1
+
+    private var windowDividerInnerCornerRadius = 0f
+    var currentDividerInnerCornerRadius = 0f
 
     init {
         updateCornerRadius(context)
@@ -51,6 +55,7 @@ constructor(
         lastCornerRadiusGen = TaskCornerRadius.getGeneration(context)
         taskCornerRadius = taskCornerRadiusProvider(context)
         windowCornerRadius = windowCornerRadiusProvider(context)
+        windowDividerInnerCornerRadius = SplitCornerRadiusUtil.getDividerInnerCornerRadius(context)
     }
 
     /** Refreshes cached corner radii only when the user changed the Recents corner style. */
@@ -66,6 +71,8 @@ constructor(
             Utilities.mapRange(fullscreenProgress, taskCornerRadius, windowCornerRadius) /
                 parentScale /
                 taskViewScale
+        currentDividerInnerCornerRadius =
+            windowDividerInnerCornerRadius / parentScale / taskViewScale
     }
 
     override fun close() {}

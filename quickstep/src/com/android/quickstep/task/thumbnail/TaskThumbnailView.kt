@@ -18,6 +18,7 @@ package com.android.quickstep.task.thumbnail
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Outline
@@ -29,6 +30,7 @@ import android.util.AttributeSet
 import android.util.Log
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.WindowInsetsController.Appearance
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.ColorInt
@@ -43,6 +45,8 @@ import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.LiveTile
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.Snapshot
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.SnapshotSplash
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.Uninitialized
+import com.android.quickstep.util.UiModeUtils
+import com.android.quickstep.util.get8FloatRadii
 import com.android.quickstep.views.FixedSizeImageView
 import com.android.systemui.shared.recents.model.Task
 
@@ -80,7 +84,15 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
 
     private val bounds = Rect()
 
-    var cornerRadius: Float = 0f
+    /** Single value used to apply the same uniform radius to all four corners of the view. */
+    var cornerRadius: Float
+        get() = cornerRadii[0]
+        set(value) {
+            cornerRadii = floatArrayOf(value, value, value, value)
+        }
+
+    /** Different radii for each of the four corners. */
+    var cornerRadii: FloatArray = floatArrayOf(0f, 0f, 0f, 0f)
         set(value) {
             field = value
             invalidateOutline()
@@ -119,8 +131,7 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
         defaultAppLockScaleType = appLockIcon.scaleType
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
+    init {
         clipToOutline = true
         outlineProvider =
             object : ViewOutlineProvider() {
@@ -128,13 +139,18 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
                     val outlineRect = outlineBounds ?: bounds
                     outlinePath.apply {
                         rewind()
+                        val radii =
+                            get8FloatRadii(
+                                cornerRadii,
+                                scaleX * parentScaleX,
+                                scaleY * parentScaleY,
+                            )
                         addRoundRect(
                             outlineRect.left.toFloat(),
                             outlineRect.top.toFloat(),
                             outlineRect.right.toFloat(),
                             outlineRect.bottom.toFloat(),
-                            cornerRadius / scaleX / parentScaleX,
-                            cornerRadius / scaleY / parentScaleY,
+                            radii,
                             Path.Direction.CW,
                         )
                     }
@@ -181,7 +197,7 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
             is LiveTile -> drawLiveWindow()
             is SnapshotSplash -> drawSnapshotSplash(state)
             is BackgroundOnly -> drawBackground(state.backgroundColor)
-            is AppLocked -> drawAppLocked(state.backgroundColor)
+            is AppLocked -> drawAppLocked(state.backgroundColor, state.systemBarsAppearance)
         }
         // Re-apply the last matrix in case it arrived while the overlay was shown.
         if (state is SnapshotSplash) {
@@ -278,9 +294,27 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
         liveTileView.isInvisible = false
     }
 
-    private fun drawAppLocked(@ColorInt background: Int) {
-        drawBackground(background)
+    private fun drawAppLocked(@ColorInt backgroundColor: Int, @Appearance appearance: Int? = null) {
+        val themedContext = getThemedContext(backgroundColor, appearance)
+
+        drawBackground(themedContext.getColor(R.color.materialColorSurfaceContainer))
+        // Ensure the lock icon drawable (ic_app_lock), size (36dp), and primary color tinting
+        // match LockedAppActivity's overlay layout (locked_app_activity_layout.xml).
+        appLockIcon.setColorFilter(themedContext.getColor(R.color.materialColorPrimary))
         appLockIcon.isInvisible = false
+    }
+
+    private fun getThemedContext(
+        @ColorInt backgroundColor: Int,
+        @Appearance appearance: Int?,
+    ): Context {
+        val config = context.resources.configuration
+        val targetNightMode =
+            UiModeUtils.resolveTargetNightMode(config, backgroundColor, appearance)
+        val themedConfig = Configuration(config)
+        themedConfig.uiMode =
+            (themedConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or targetNightMode
+        return context.createConfigurationContext(themedConfig)
     }
 
     private fun drawSnapshotSplash(snapshotSplash: SnapshotSplash) {
@@ -319,6 +353,7 @@ class TaskThumbnailView : FrameLayout, ViewPool.Reusable {
     private companion object {
         const val TAG = "TaskThumbnailView"
         private const val MAX_SCRIM_ALPHA = 0.4f
+        private const val DARK_BACKGROUND_LUMINANCE_THRESHOLD = 0.5f
 
         enum class ScrimViewAlpha {
             MenuProgress,

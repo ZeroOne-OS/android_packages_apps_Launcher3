@@ -38,14 +38,6 @@
             android:text="@string/action_screenshot" />
 
         <Button
-            android:id="@+id/action_split"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/overview_actions_button_spacing"
-            android:text="@string/action_split"
-            android:visibility="gone" />
-
-        <Button
             android:id="@+id/action_select"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -72,16 +64,6 @@
             android:text="@string/recents_clear_all" />
 
     </LinearLayout>
-
-    <!-- Currently, the only "group action button" is this save app pair button. If more are added,
-    a new LinearLayout may be needed to contain them, but beware of increased memory usage. -->
-    <Button
-        android:id="@+id/action_save_app_pair"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/action_save_app_pair"
-        android:layout_gravity="bottom|center_horizontal"
-        android:visibility="gone" />
 
     <!-- Lock pill indicator shown during swipe-down-to-lock gesture -->
     <LinearLayout

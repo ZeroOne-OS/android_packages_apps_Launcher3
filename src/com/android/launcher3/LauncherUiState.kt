@@ -16,15 +16,15 @@
 
 package com.android.launcher3
 
-import com.android.launcher3.DeviceProfile.DEFAULT_DEVICE_PROFILE
 import com.android.launcher3.util.MutableListenableRef
 
 /** Expose Launcher Ui State to Taskbar. */
 class LauncherUiState {
 
-    private val _deviceProfileRef = MutableListenableRef(DEFAULT_DEVICE_PROFILE)
+    private val _deviceProfileRef = MutableListenableRef<DeviceProfile?>(null)
     private val _isTopResumedActivityRef = MutableListenableRef(false)
     private val _isResumedActivityRef = MutableListenableRef(false)
+    private val _taskbarAlignmentChannelAlphaRef = MutableListenableRef(0f)
 
     @Volatile private var _activityFlags = 0
 
@@ -36,19 +36,16 @@ class LauncherUiState {
      * action buttons would be sideways and is hidden.
      */
     @Volatile var isRecentsActionBarRotatedAway = false
-    @Volatile var taskbarAlignmentChannelAlpha = 0f
+    @Volatile var isTaskbarStashedInApp = false
 
     val splitScreenUiState = SplitScreenUiState()
     val deviceProfileRef = _deviceProfileRef.asListenable()
     val isTopResumedActivityRef = _isTopResumedActivityRef.asListenable()
-
     val isResumedActivityRef = _isResumedActivityRef.asListenable()
+    val taskbarAlignmentChannelAlphaRef = _taskbarAlignmentChannelAlphaRef.asListenable()
 
     val isResumed: Boolean
         get() = (_activityFlags and BaseActivity.ACTIVITY_STATE_RESUMED) != 0
-
-    val isDeviceProfileInitialized: Boolean
-        get() = _deviceProfileRef.value !== DEFAULT_DEVICE_PROFILE
 
     fun setDeviceProfile(deviceProfile: DeviceProfile) {
         _deviceProfileRef.diffAndDispatch(deviceProfile)
@@ -64,6 +61,10 @@ class LauncherUiState {
 
     fun setIsResumedActivity(isResumedActivity: Boolean) {
         _isResumedActivityRef.diffAndDispatch(isResumedActivity)
+    }
+
+    fun setTaskbarAlignmentChannelAlpha(alpha: Float) {
+        _taskbarAlignmentChannelAlphaRef.diffAndDispatch(alpha)
     }
 
     private fun <T> MutableListenableRef<T>.diffAndDispatch(newValue: T) {

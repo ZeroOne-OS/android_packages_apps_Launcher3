@@ -17,7 +17,7 @@
 package com.android.launcher3.deviceprofile
 
 import android.content.res.Resources
-import android.util.DisplayMetrics
+import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
@@ -39,7 +39,7 @@ import kotlin.math.max
  * but the HotseatProfile also depends on the values of the WorkspaceProfile. So to break this
  * circular dependency and make this relationship obvious we created this class.
  */
-data class HotseatProfileInitialValues @JvmOverloads constructor(
+data class HotseatProfileInitialValues(
     val areNavButtonsInline: Boolean,
     val navButtonsLayoutWidthPx: Int,
     val inlineNavButtonsEndSpacingPx: Int,
@@ -79,7 +79,11 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
             } else if (isQsbInline) {
                 return (max(hotseatIconSizePx, qsbVisualHeight) + barBottomSpacePx)
             } else {
-                return (hotseatIconSizePx + dockPillVerticalExtraPx + qsbSpace + qsbVisualHeight + barBottomSpacePx)
+                return (hotseatIconSizePx +
+                    dockPillVerticalExtraPx +
+                    qsbSpace +
+                    qsbVisualHeight +
+                    barBottomSpacePx)
             }
         }
 
@@ -88,67 +92,67 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
             res: Resources,
             inv: InvariantDeviceProfile,
             shouldApplyWidePortraitDimens: Boolean,
-            responsiveHotseatSpec: CalculatedHotseatSpec?,
-            typeIndex: Int,
-            metrics: DisplayMetrics,
-            isVerticalBarLayout: Boolean,
-            workspacePageIndicatorHeight: Int,
-            responsiveWorkspaceCellSpec: CalculatedCellSpec?,
-            qsbHeight: Int,
-        ): HotseatProfileInitialValues {
-            return when {
-                responsiveHotseatSpec != null && responsiveWorkspaceCellSpec != null ->
-                    createResponsiveHotseatProfileInitialValues(
-                        deviceProperties = deviceProperties,
-                        res = res,
-                        inv = inv,
-                        shouldApplyWidePortraitDimens = shouldApplyWidePortraitDimens,
-                        responsiveHotseatSpec = responsiveHotseatSpec,
-                        responsiveWorkspaceCellSpec = responsiveWorkspaceCellSpec,
-                        isVerticalBarLayout = isVerticalBarLayout,
-                        typeIndex = typeIndex,
-                        qsbHeight = qsbHeight,
-                    )
-                else ->
-                    createNonResponsiveHotseatProfileInitialValues(
-                        deviceProperties = deviceProperties,
-                        res = res,
-                        inv = inv,
-                        shouldApplyWidePortraitDimens = shouldApplyWidePortraitDimens,
-                        typeIndex = typeIndex,
-                        metrics = metrics,
-                        isVerticalBarLayout = isVerticalBarLayout,
-                        workspacePageIndicatorHeight = workspacePageIndicatorHeight,
-                        qsbHeight = qsbHeight,
-                    )
-            }
-        }
-
-        fun createResponsiveHotseatProfileInitialValues(
-            deviceProperties: DeviceProperties,
-            res: Resources,
-            inv: InvariantDeviceProfile,
-            shouldApplyWidePortraitDimens: Boolean,
             responsiveHotseatSpec: CalculatedHotseatSpec,
+            typeIndex: Int,
             isVerticalBarLayout: Boolean,
             responsiveWorkspaceCellSpec: CalculatedCellSpec,
-            qsbHeight: Int,
-            typeIndex: Int,
+            showQsbInHotseat: Boolean,
+            isOseEnabled: Boolean,
         ): HotseatProfileInitialValues {
 
-            // For foldable (two panel), we inline the qsb if we have the screen open and we are in
-            // either Landscape or Portrait. This cal also be disabled in the device_profile.xml
-            val twoPanelCanInline =
-                inv.inlineQsb[INDEX_TWO_PANEL_PORTRAIT] || inv.inlineQsb[INDEX_TWO_PANEL_LANDSCAPE]
-            // In tablets we inline in both orientations but only if we have enough space in the QSB
-            val tabletInlineQsb = inv.inlineQsb[INDEX_DEFAULT] || inv.inlineQsb[INDEX_LANDSCAPE]
-            var canQsbInline =
-                if (deviceProperties.isTwoPanels) twoPanelCanInline else tabletInlineQsb
-            canQsbInline = canQsbInline && qsbHeight > 0
+            val isQsbInline: Boolean
+            val qsbHeight: Int
+            val qsbShadowHeight: Int
+            val qsbSpace: Int
+            val minQsbMargin: Int
+            // The glass and blur pill docks: no search bar beside the icons, so no taskbar either
+            val canBePillDock =
+                DockStyle.isPill(inv.launcherPrefs.get(LauncherPrefs.DOCK_STYLE)) &&
+                    !isVerticalBarLayout &&
+                    !inv.isFixedLandscape &&
+                    !deviceProperties.taskbarConfiguration.isTaskbarPresent
 
-            val isQsbInline =
-                ((inv.inlineQsb[typeIndex] && canQsbInline) || inv.isFixedLandscape) &&
-                    qsbHeight > 0
+            if (isOseEnabled && (showQsbInHotseat || !Flags.enableFixedQsbAtBottom())) {
+                // For foldable (two panel), we inline the qsb if we have the screen open and we are
+                // in
+                // either Landscape or Portrait. This cal also be disabled in the device_profile.xml
+                val twoPanelCanInline =
+                    inv.inlineQsb[INDEX_TWO_PANEL_PORTRAIT] ||
+                        inv.inlineQsb[INDEX_TWO_PANEL_LANDSCAPE]
+                // In tablets we inline in both orientations but only if we have enough space in the
+                // QSB
+                val tabletInlineQsb = inv.inlineQsb[INDEX_DEFAULT] || inv.inlineQsb[INDEX_LANDSCAPE]
+
+                val canQsbInline =
+                    if (deviceProperties.isTwoPanels) twoPanelCanInline else tabletInlineQsb
+
+                isQsbInline = (inv.inlineQsb[typeIndex] && canQsbInline) || inv.isFixedLandscape
+                val isPillDock = canBePillDock && !isQsbInline
+                qsbHeight =
+                    res.getDimensionPixelSize(
+                        if (canBePillDock) R.dimen.dock_pill_qsb_height
+                        else R.dimen.qsb_widget_height
+                    )
+                qsbShadowHeight =
+                    if (isPillDock) 0 else res.getDimensionPixelSize(R.dimen.qsb_shadow_height)
+                val prefQsbSpace = inv.launcherPrefs.get(LauncherPrefs.HOTSEAT_QSB_SPACE)
+                qsbSpace =
+                    if (!isVerticalBarLayout && !isQsbInline && prefQsbSpace >= 0)
+                        pxFromDp(prefQsbSpace.toFloat(), res.displayMetrics)
+                    else responsiveHotseatSpec.hotseatQsbSpace
+                minQsbMargin = res.getDimensionPixelSize(R.dimen.min_qsb_margin)
+            } else {
+                qsbHeight = 0
+                isQsbInline = false
+                qsbShadowHeight = 0
+                qsbSpace = 0
+                minQsbMargin =
+                    if (canBePillDock) res.getDimensionPixelSize(R.dimen.min_qsb_margin) else 0
+            }
+            val dockPillVerticalExtraPx =
+                if (canBePillDock && !isQsbInline)
+                    res.getDimensionPixelSize(R.dimen.dock_pill_vertical_extra)
+                else 0
 
             val areNavButtonsInline =
                 deviceProperties.taskbarConfiguration.isTaskbarPresent &&
@@ -173,29 +177,7 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
                     )
                 else res.getDimensionPixelSize(R.dimen.spring_loaded_hotseat_top_margin)
 
-            val isPillDock =
-                DockStyle.isPill(inv.getLauncherPrefs().get(LauncherPrefs.DOCK_STYLE)) &&
-                    !isVerticalBarLayout &&
-                    !isQsbInline &&
-                    !inv.isFixedLandscape &&
-                    !deviceProperties.taskbarConfiguration.isTaskbarPresent
-            val dockPillVerticalExtraPx =
-                if (isPillDock) res.getDimensionPixelSize(R.dimen.dock_pill_vertical_extra) else 0
-
-            val hotseatQsbHeight = qsbHeight
-            val hotseatQsbShadowHeight =
-                if (qsbHeight > 0 && !isPillDock) res.getDimensionPixelSize(R.dimen.qsb_shadow_height)
-                else 0
-
-            var hotseatQsbSpace: Int = if (qsbHeight > 0) responsiveHotseatSpec.hotseatQsbSpace else 0
-            val prefQsbSpace = inv.getLauncherPrefs().get(LauncherPrefs.HOTSEAT_QSB_SPACE)
-            if (qsbHeight > 0 && !isVerticalBarLayout && !isQsbInline && prefQsbSpace >= 0) {
-                hotseatQsbSpace = pxFromDp(prefQsbSpace.toFloat(), res.displayMetrics)
-            }
             val hotseatBarBottomSpace: Int = responsiveHotseatSpec.edgePadding
-            val minQsbMargin =
-                if (qsbHeight > 0 || isPillDock) res.getDimensionPixelSize(R.dimen.min_qsb_margin)
-                else 0
 
             var barBottomSpacePx = 0
             // Lift the QSB above the navigation bar / gesture inset, but do NOT steal from the
@@ -209,7 +191,7 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
             // qsbVisualHeight is the total height of the QSB view, we leave some space at the top
             // and bottom for shadows, similar to the icon shadows.
             // This (2 * hotseatQsbShadowHeight) is to account for the top space and the bottom.
-            val qsbVisualHeight = hotseatQsbHeight - (2 * hotseatQsbShadowHeight)
+            val qsbVisualHeight = qsbHeight - (2 * qsbShadowHeight)
             return HotseatProfileInitialValues(
                 areNavButtonsInline = areNavButtonsInline,
                 navButtonsLayoutWidthPx = navButtonsLayoutWidthPx,
@@ -218,8 +200,8 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
                 springLoadedBarTopMarginPx = springLoadedHotseatBarTopMarginPx,
                 barEdgePaddingPx = 0,
                 barWorkspaceSpacePx = 0,
-                qsbHeight = hotseatQsbHeight,
-                qsbShadowHeight = hotseatQsbShadowHeight,
+                qsbHeight = qsbHeight,
+                qsbShadowHeight = qsbShadowHeight,
                 qsbVisualHeight = qsbVisualHeight,
                 minIconSpacePx = res.getDimensionPixelSize(R.dimen.min_hotseat_icon_space),
                 minQsbWidthPx = res.getDimensionPixelSize(R.dimen.min_hotseat_qsb_width),
@@ -228,7 +210,7 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
                         res.getDimensionPixelSize(R.dimen.max_hotseat_icon_space)
                     else Int.MAX_VALUE,
                 barBottomSpacePx = barBottomSpacePx,
-                qsbSpace = hotseatQsbSpace,
+                qsbSpace = qsbSpace,
                 barSizePx =
                     calculateHotseatBarSizePx(
                         hotseatIconSizePx = responsiveWorkspaceCellSpec.iconSize,
@@ -237,140 +219,7 @@ data class HotseatProfileInitialValues @JvmOverloads constructor(
                         barWorkspaceSpacePx = 0,
                         qsbVisualHeight = qsbVisualHeight,
                         barBottomSpacePx = barBottomSpacePx,
-                        qsbSpace = hotseatQsbSpace,
-                        isQsbInline = isQsbInline,
-                        dockPillVerticalExtraPx = dockPillVerticalExtraPx,
-                    ),
-                isQsbInline = isQsbInline,
-                dockPillVerticalExtraPx = dockPillVerticalExtraPx,
-            )
-        }
-
-        fun createNonResponsiveHotseatProfileInitialValues(
-            deviceProperties: DeviceProperties,
-            res: Resources,
-            inv: InvariantDeviceProfile,
-            shouldApplyWidePortraitDimens: Boolean,
-            typeIndex: Int,
-            metrics: DisplayMetrics,
-            isVerticalBarLayout: Boolean,
-            workspacePageIndicatorHeight: Int,
-            qsbHeight: Int,
-        ): HotseatProfileInitialValues {
-            // For foldable (two panel), we inline the qsb if we have the screen open and we are in
-            // either Landscape or Portrait. This cal also be disabled in the device_profile.xml
-            val twoPanelCanInline =
-                inv.inlineQsb[INDEX_TWO_PANEL_PORTRAIT] || inv.inlineQsb[INDEX_TWO_PANEL_LANDSCAPE]
-
-            // In tablets we inline in both orientations but only if we have enough space in the QSB
-            val tabletInlineQsb = inv.inlineQsb[INDEX_DEFAULT] || inv.inlineQsb[INDEX_LANDSCAPE]
-            val canQsbInline =
-                (if (deviceProperties.isTwoPanels) twoPanelCanInline else tabletInlineQsb) &&
-                    qsbHeight > 0
-
-            val isQsbInline =
-                ((inv.inlineQsb[typeIndex] && canQsbInline) || inv.isFixedLandscape) &&
-                    qsbHeight > 0
-
-            val areNavButtonsInline =
-                deviceProperties.taskbarConfiguration.isTaskbarPresent &&
-                    !deviceProperties.deviceConfiguration.isGestureMode
-            var inlineNavButtonsEndSpacingPx = 0
-            var navButtonsLayoutWidthPx = 0
-            var barEndOffset = 0
-            // 3 nav buttons + Spacing between nav buttons
-            if (areNavButtonsInline && !deviceProperties.isPhone) {
-                inlineNavButtonsEndSpacingPx =
-                    res.getDimensionPixelSize(inv.inlineNavButtonsEndSpacing)
-                /* 3 nav buttons + Spacing between nav buttons */
-                navButtonsLayoutWidthPx =
-                    3 * res.getDimensionPixelSize(R.dimen.taskbar_nav_buttons_size) +
-                        2 * res.getDimensionPixelSize(R.dimen.taskbar_button_space_inbetween)
-                barEndOffset = navButtonsLayoutWidthPx + inlineNavButtonsEndSpacingPx
-            }
-            val springLoadedHotseatBarTopMarginPx =
-                if (shouldApplyWidePortraitDimens)
-                    res.getDimensionPixelSize(
-                        R.dimen.spring_loaded_hotseat_top_margin_wide_portrait
-                    )
-                else res.getDimensionPixelSize(R.dimen.spring_loaded_hotseat_top_margin)
-            val hotseatBarEdgePaddingPx =
-                when {
-                    isVerticalBarLayout -> workspacePageIndicatorHeight
-                    else -> 0
-                }
-            val hotseatBarWorkspaceSpacePx =
-                res.getDimensionPixelSize(R.dimen.dynamic_grid_hotseat_side_padding)
-            val isPillDock =
-                DockStyle.isPill(inv.getLauncherPrefs().get(LauncherPrefs.DOCK_STYLE)) &&
-                    !isVerticalBarLayout &&
-                    !isQsbInline &&
-                    !inv.isFixedLandscape &&
-                    !deviceProperties.taskbarConfiguration.isTaskbarPresent
-            val dockPillVerticalExtraPx =
-                if (isPillDock) res.getDimensionPixelSize(R.dimen.dock_pill_vertical_extra) else 0
-
-            val hotseatQsbHeight = qsbHeight
-            val hotseatQsbShadowHeight =
-                if (qsbHeight > 0 && !isPillDock) res.getDimensionPixelSize(R.dimen.qsb_shadow_height)
-                else 0
-
-            var hotseatQsbSpace = if (qsbHeight > 0) pxFromDp(inv.hotseatQsbSpace[typeIndex], metrics) else 0
-            val prefQsbSpace = inv.getLauncherPrefs().get(LauncherPrefs.HOTSEAT_QSB_SPACE)
-            if (qsbHeight > 0 && !isVerticalBarLayout && !isQsbInline && prefQsbSpace >= 0) {
-                hotseatQsbSpace = pxFromDp(prefQsbSpace.toFloat(), metrics)
-            }
-            var hotseatBarBottomSpace = pxFromDp(inv.hotseatBarBottomSpace[typeIndex], metrics)
-
-            val minQsbMargin =
-                if (qsbHeight > 0 || isPillDock) res.getDimensionPixelSize(R.dimen.min_qsb_margin)
-                else 0
-
-            var barBottomSpacePx = 0
-            // Lift the QSB above the navigation bar / gesture inset, but do NOT steal from the
-            // hotseat<->QSB gap, so the spacing stays consistent across gesture and 3-button modes.
-            if (deviceProperties.insets.bottom + minQsbMargin > hotseatBarBottomSpace) {
-                barBottomSpacePx = deviceProperties.insets.bottom + minQsbMargin
-            } else {
-                barBottomSpacePx = hotseatBarBottomSpace
-            }
-
-            if (isVerticalBarLayout) {
-                barBottomSpacePx = 0
-                hotseatQsbSpace = pxFromDp(inv.hotseatQsbSpace[typeIndex], metrics)
-            }
-
-            val barEdgePaddingPx = hotseatBarEdgePaddingPx
-            val barWorkspaceSpacePx = hotseatBarWorkspaceSpacePx
-            val qsbVisualHeight = hotseatQsbHeight - 2 * hotseatQsbShadowHeight
-            return HotseatProfileInitialValues(
-                areNavButtonsInline = areNavButtonsInline,
-                navButtonsLayoutWidthPx = navButtonsLayoutWidthPx,
-                inlineNavButtonsEndSpacingPx = inlineNavButtonsEndSpacingPx,
-                barEndOffset = barEndOffset,
-                springLoadedBarTopMarginPx = springLoadedHotseatBarTopMarginPx,
-                barEdgePaddingPx = barEdgePaddingPx,
-                barWorkspaceSpacePx = barWorkspaceSpacePx,
-                qsbHeight = hotseatQsbHeight,
-                qsbShadowHeight = hotseatQsbShadowHeight,
-                qsbVisualHeight = qsbVisualHeight,
-                minIconSpacePx = res.getDimensionPixelSize(R.dimen.min_hotseat_icon_space),
-                minQsbWidthPx = res.getDimensionPixelSize(R.dimen.min_hotseat_qsb_width),
-                maxIconSpacePx =
-                    if (areNavButtonsInline)
-                        res.getDimensionPixelSize(R.dimen.max_hotseat_icon_space)
-                    else Int.MAX_VALUE,
-                barBottomSpacePx = barBottomSpacePx,
-                qsbSpace = hotseatQsbSpace,
-                barSizePx =
-                    calculateHotseatBarSizePx(
-                        hotseatIconSizePx = pxFromDp(inv.iconSize[typeIndex], metrics),
-                        barEdgePaddingPx = barEdgePaddingPx,
-                        isVerticalBarLayout = isVerticalBarLayout,
-                        barWorkspaceSpacePx = barWorkspaceSpacePx,
-                        qsbVisualHeight = qsbVisualHeight,
-                        barBottomSpacePx = barBottomSpacePx,
-                        qsbSpace = hotseatQsbSpace,
+                        qsbSpace = qsbSpace,
                         isQsbInline = isQsbInline,
                         dockPillVerticalExtraPx = dockPillVerticalExtraPx,
                     ),

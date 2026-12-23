@@ -28,13 +28,12 @@ import static com.android.launcher3.LauncherPrefs.NON_FIXED_LANDSCAPE_GRID_NAME;
 import static com.android.launcher3.LauncherPrefs.ROW_HEIGHT;
 import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
+import static com.android.launcher3.LauncherPrefs.SHOW_QSB_ON_HOMESCREEN;
 import static com.android.launcher3.LauncherPrefs.WORKSPACE_ITEMS_LABEL_HIDDEN;
 import static com.android.launcher3.Utilities.dpiFromPx;
 import static com.android.launcher3.deviceprofile.parser.DeviceTypedMap.COUNT_SIZES;
 import static com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_DEFAULT;
-import static com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_LANDSCAPE;
-import static com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL_LANDSCAPE;
-import static com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL_PORTRAIT;
+import static com.android.launcher3.deviceprofile.parser.DisplayOption.parseWeightedPredefinedDisplayOption;
 import static com.android.launcher3.display.LauncherDisplayInfo.CHANGE_DENSITY;
 import static com.android.launcher3.display.LauncherDisplayInfo.CHANGE_NAVIGATION_MODE;
 import static com.android.launcher3.display.LauncherDisplayInfo.CHANGE_SUPPORTED_BOUNDS;
@@ -46,7 +45,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
 import android.graphics.Point;
-import android.graphics.PointF;
 import android.graphics.Rect;
 import android.os.Trace;
 import android.text.TextUtils;
@@ -55,8 +53,6 @@ import android.util.Log;
 
 import androidx.annotation.DimenRes;
 import androidx.annotation.IntDef;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.StyleRes;
 import androidx.annotation.XmlRes;
 
@@ -65,7 +61,9 @@ import com.android.launcher3.customization.IconDatabase;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppComponent;
 import com.android.launcher3.dagger.LauncherAppSingleton;
+import com.android.launcher3.deviceprofile.DeviceProfileBuilder;
 import com.android.launcher3.deviceprofile.parser.DisplayOption;
+import com.android.launcher3.deviceprofile.parser.DisplayOptionSpec;
 import com.android.launcher3.deviceprofile.parser.GridOption;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
@@ -90,7 +88,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.stream.Collectors;
 
 import javax.inject.Inject;
 
@@ -118,14 +115,6 @@ public class InvariantDeviceProfile {
 
     private static final float ICON_SIZE_DEFINED_IN_APP_DP = 48;
 
-    // Constants that affects the interpolation curve between statically defined device profile
-    // buckets.
-    private static final float KNEARESTNEIGHBOR = 3;
-    private static final float WEIGHT_POWER = 5;
-
-    // used to offset float not being able to express extremely small weights in extreme cases.
-    private static final float WEIGHT_EFFICIENT = 100000f;
-
     /** These resources are used to override the device profile */
     private static final String RES_GRID_NUM_ROWS = "grid_num_rows";
     private static final String RES_GRID_NUM_COLUMNS = "grid_num_columns";
@@ -149,32 +138,17 @@ public class InvariantDeviceProfile {
     public int[] numFolderRows;
     public int[] numFolderColumns;
     public float[] iconSize;
-    public float[] iconTextSize;
     public String iconPack;
     public int iconBitmapSize;
     public int fillResIconDpi;
     public @DeviceType int deviceType;
     public LauncherDisplayInfo displayInfo;
 
-    public PointF[] minCellSize;
-
-    public PointF[] borderSpaces;
     public @DimenRes int inlineNavButtonsEndSpacing;
 
     public @StyleRes int folderStyle;
 
     public @StyleRes int cellStyle;
-
-    public float[] horizontalMargin;
-
-    public PointF[] allAppsCellSize;
-    public float[] allAppsIconSize;
-    public float[] allAppsIconTextSize;
-    public PointF[] allAppsBorderSpaces;
-
-    public float[] transientTaskbarIconSize;
-
-    public boolean[] startAlignTaskbar;
 
     /**
      * Number of icons inside the hotseat area.
@@ -188,9 +162,6 @@ public class InvariantDeviceProfile {
      */
     public int numDatabaseHotseatIcons;
 
-    public float[] hotseatBarBottomSpace;
-    public float[] hotseatQsbSpace;
-
     /**
      * Number of columns in the all apps list.
      */
@@ -199,36 +170,11 @@ public class InvariantDeviceProfile {
     public int numDatabaseAllAppsColumns;
     public @StyleRes int allAppsStyle;
 
-    /**
-     * Do not query directly. see {@link DeviceProfile#isScalableGrid}.
-     */
-    protected boolean isScalable;
     @XmlRes
     public int devicePaddingId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int workspaceSpecsId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int workspaceSpecsTwoPanelId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int allAppsSpecsId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int allAppsSpecsTwoPanelId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int folderSpecsId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int folderSpecsTwoPanelId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int hotseatSpecsId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int hotseatSpecsTwoPanelId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int workspaceCellSpecsId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int workspaceCellSpecsTwoPanelId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int allAppsCellSpecsId = INVALID_RESOURCE_HANDLE;
-    @XmlRes
-    public int allAppsCellSpecsTwoPanelId = INVALID_RESOURCE_HANDLE;
+
+    public DisplayOptionSpec displayOptionSpec = DisplayOptionSpec.DEFAULT_SPEC;
+    public DisplayOptionSpec twoPanelDisplayOptionSpec = DisplayOptionSpec.DEFAULT_SPEC;
 
     private String mLocale = "";
 
@@ -306,6 +252,9 @@ public class InvariantDeviceProfile {
             } else if (WORKSPACE_ITEMS_LABEL_HIDDEN.getSharedPrefKey().equals(key)
                     && com.android.systemui.shared.Flags.workspaceItemsLabelHidden()) {
                 onConfigChanged();
+            } else if (SHOW_QSB_ON_HOMESCREEN.getSharedPrefKey().equals(key)
+                    && Flags.enableFixedQsbAtBottom()) {
+                onConfigChanged();
             } else if (ALLAPPS_ICON_CUSTOMIZATION.getSharedPrefKey().equals(key) ||
                     DRAWER_OPEN_KEYBOARD.getSharedPrefKey().equals(key) ||
                     SHOW_DESKTOP_LABELS.getSharedPrefKey().equals(key) ||
@@ -318,9 +267,16 @@ public class InvariantDeviceProfile {
                 onConfigChanged();
             }
         };
-        prefs.addListener(prefListener, FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE);
+        prefs.addListener(prefListener,
+                FIXED_LANDSCAPE_MODE,
+                ENABLE_TWOLINE_ALLAPPS_TOGGLE,
+                WORKSPACE_ITEMS_LABEL_HIDDEN,
+                SHOW_QSB_ON_HOMESCREEN);
         lifeCycle.addCloseable(() -> prefs.removeListener(prefListener,
-                FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE));
+                FIXED_LANDSCAPE_MODE,
+                ENABLE_TWOLINE_ALLAPPS_TOGGLE,
+                WORKSPACE_ITEMS_LABEL_HIDDEN,
+                SHOW_QSB_ON_HOMESCREEN));
 
         SimpleBroadcastReceiver localeReceiver = new SimpleBroadcastReceiver(context,
                 mMainExecutor, i -> onConfigChanged());
@@ -345,31 +301,13 @@ public class InvariantDeviceProfile {
 
     private void initGrid(String gridName) {
         LauncherDisplayInfo displayInfo = mDisplayController.getInfo();
-        List<DisplayOption> allOptions = getPredefinedDeviceProfiles(
+        DisplayOption displayOption = parseWeightedPredefinedDisplayOption(
                 displayInfo,
                 gridName,
-                mPrefs.get(FIXED_LANDSCAPE_MODE)
+                mPrefs.get(FIXED_LANDSCAPE_MODE),
+                // Filter out options that don't have the same number of columns as the grid
+                new DeviceGridState(mPrefs).getColumns()
         );
-
-        FileLog.d(
-                "b/475447538",
-                "Fixed Landscape pref = " + mPrefs.get(FIXED_LANDSCAPE_MODE)
-                        + " all grids = " + allOptions
-                        .stream()
-                        .map(opt -> opt.grid)
-                        .collect(Collectors.toList())
-        );
-
-        // Filter out options that don't have the same number of columns as the grid
-        DeviceGridState deviceGridState = new DeviceGridState(mPrefs);
-        List<DisplayOption> allOptionsFilteredByColCount =
-                filterByColumnCount(allOptions, deviceGridState.getColumns());
-
-        DisplayOption displayOption =
-                invDistWeightedInterpolate(displayInfo, allOptionsFilteredByColCount.isEmpty()
-                                ? new ArrayList<>(allOptions)
-                                : new ArrayList<>(allOptionsFilteredByColCount),
-                        displayInfo.getDeviceType());
 
         if (!displayOption.grid.name.equals(gridName)) {
             mPrefs.put(GRID_NAME, displayOption.grid.name);
@@ -381,13 +319,6 @@ public class InvariantDeviceProfile {
                 + ", dbFile:" + dbFile
                 + ", LauncherPrefs GRID_NAME:" + mPrefs.get(GRID_NAME)
                 + ", LauncherPrefs DB_FILE:" + mPrefs.get(DB_FILE));
-    }
-
-    private List<DisplayOption> filterByColumnCount(
-            List<DisplayOption> allOptions, int numColumns) {
-        return allOptions.stream()
-                .filter(option -> option.grid.numColumns == numColumns)
-                .collect(Collectors.toList());
     }
 
     /**
@@ -402,6 +333,7 @@ public class InvariantDeviceProfile {
     private void initGridForDisplayOption(
             LauncherDisplayInfo displayInfo, DisplayOption displayOption) {
         Context context = displayInfo.context;
+        enableTwoLinesInAllApps = mPrefs.get(ENABLE_TWOLINE_ALLAPPS_TOGGLE);
         mLocale = context.getResources().getConfiguration().locale.toString();
 
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
@@ -419,20 +351,11 @@ public class InvariantDeviceProfile {
 
         cellStyle = closestProfile.cellStyle;
 
-        isScalable = closestProfile.isScalable;
         devicePaddingId = closestProfile.devicePaddingId;
-        workspaceSpecsId = closestProfile.workspaceSpecsId;
-        workspaceSpecsTwoPanelId = closestProfile.workspaceSpecsTwoPanelId;
-        allAppsSpecsId = closestProfile.allAppsSpecsId;
-        allAppsSpecsTwoPanelId = closestProfile.allAppsSpecsTwoPanelId;
-        folderSpecsId = closestProfile.folderSpecsId;
-        folderSpecsTwoPanelId = closestProfile.folderSpecsTwoPanelId;
-        hotseatSpecsId = closestProfile.hotseatSpecsId;
-        hotseatSpecsTwoPanelId = closestProfile.hotseatSpecsTwoPanelId;
-        workspaceCellSpecsId = closestProfile.workspaceCellSpecsId;
-        workspaceCellSpecsTwoPanelId = closestProfile.workspaceCellSpecsTwoPanelId;
-        allAppsCellSpecsId = closestProfile.allAppsCellSpecsId;
-        allAppsCellSpecsTwoPanelId = closestProfile.allAppsCellSpecsTwoPanelId;
+
+        displayOptionSpec = closestProfile.getDisplayOptionSpec();
+        twoPanelDisplayOptionSpec = closestProfile.getTwoPanelDisplayOptionSpec();
+
         numAllAppsRowsForCellHeightCalculation =
                 closestProfile.numAllAppsRowsForCellHeightCalculation;
         appListAlignedWithWorkspaceRow = closestProfile.allAppsAlignedWithWorkspaceRow;
@@ -457,39 +380,17 @@ public class InvariantDeviceProfile {
 
         fillResIconDpi = getLauncherIconDensity(iconBitmapSize);
 
-        iconTextSize = multiplyDimensions(displayOption.textSizes, fontSizeModifier);
-
-        minCellSize = displayOption.minCellSize;
-
-        borderSpaces = displayOption.borderSpaces;
-
-        horizontalMargin = displayOption.horizontalMargin;
-
-        numShownHotseatIcons = closestProfile.numHotseatIcons;
+        numShownHotseatIcons = displayOptionSpec.numShownHotseatIcons;
         numDatabaseHotseatIcons = deviceType == TYPE_MULTI_DISPLAY || deviceType == TYPE_DESKTOP
-                ? closestProfile.numDatabaseHotseatIcons : closestProfile.numHotseatIcons;
-
-        hotseatBarBottomSpace = displayOption.hotseatBarBottomSpace;
-        hotseatQsbSpace = displayOption.hotseatQsbSpace;
+                ? twoPanelDisplayOptionSpec.numShownHotseatIcons : numShownHotseatIcons;
 
         allAppsStyle = closestProfile.allAppsStyle;
 
-        numAllAppsColumns = closestProfile.numAllAppsColumns;
-
+        numAllAppsColumns = displayOptionSpec.numAllAppsColumns;
         numDatabaseAllAppsColumns = deviceType == TYPE_MULTI_DISPLAY
-                ? closestProfile.numDatabaseAllAppsColumns : closestProfile.numAllAppsColumns;
-
-        allAppsCellSize = displayOption.allAppsCellSize;
-        allAppsBorderSpaces = displayOption.allAppsBorderSpaces;
-        allAppsIconSize = multiplyDimensions(displayOption.allAppsIconSizes, iconSizeModifier);
-        allAppsIconTextSize =
-                multiplyDimensions(displayOption.allAppsIconTextSizes, fontSizeModifier);
+                ? twoPanelDisplayOptionSpec.numAllAppsColumns : numAllAppsColumns;
 
         inlineQsb = closestProfile.inlineQsb;
-
-        transientTaskbarIconSize = displayOption.transientTaskbarIconSize;
-
-        startAlignTaskbar = displayOption.startAlignTaskbar;
 
         // Fixed Landscape mode
         isFixedLandscape = closestProfile.isFixedLandscape;
@@ -501,11 +402,14 @@ public class InvariantDeviceProfile {
         final List<DeviceProfile> localSupportedProfiles = new ArrayList<>();
         defaultWallpaperSize = new Point(displayInfo.currentSize);
         for (WindowBounds bounds : displayInfo.supportedBounds) {
-            DeviceProfile.Builder builder = newDPBuilder(displayInfo)
+            DeviceProfileBuilder builder = newDPBuilder(displayInfo)
                     .setIsMultiDisplay(deviceType == TYPE_MULTI_DISPLAY)
                     .setWindowBounds(bounds);
             if (com.android.systemui.shared.Flags.workspaceItemsLabelHidden()) {
                 builder.setIsWorkspaceItemsLabelHidden(mPrefs.get(WORKSPACE_ITEMS_LABEL_HIDDEN));
+            }
+            if (Flags.enableFixedQsbAtBottom()) {
+                builder.setShowQsbInHotseat(mPrefs.get(SHOW_QSB_ON_HOMESCREEN));
             }
             localSupportedProfiles.add(builder.build());
 
@@ -525,28 +429,10 @@ public class InvariantDeviceProfile {
                     Math.max(defaultWallpaperSize.x, Math.round(parallaxFactor * displayWidth));
         }
         supportedProfiles = Collections.unmodifiableList(localSupportedProfiles);
-
-        int numMinShownHotseatIconsForTablet = supportedProfiles
-                .stream()
-                .filter(deviceProfile -> deviceProfile.getDeviceProperties().isLargeScreen())
-                .mapToInt(
-                        deviceProfile -> deviceProfile.getHotseatProfile().getNumShownIcons()
-                )
-                .min()
-                .orElse(0);
-
-        supportedProfiles
-                .stream()
-                .filter(deviceProfile -> deviceProfile.getDeviceProperties().isLargeScreen())
-                .forEach(deviceProfile ->
-                    deviceProfile.recalculateHotseatWidthAndBorderSpace(
-                            numMinShownHotseatIconsForTablet
-                    )
-                );
     }
 
-    DeviceProfile.Builder newDPBuilder(LauncherDisplayInfo info) {
-        return new DeviceProfile.Builder(this, info, mWMProxy);
+    DeviceProfileBuilder newDPBuilder(LauncherDisplayInfo info) {
+        return new DeviceProfileBuilder(this, info, mWMProxy);
     }
 
     public void addOnChangeListener(OnIDPChangeListener listener) {
@@ -594,40 +480,6 @@ public class InvariantDeviceProfile {
         mThemeManager.generateIconShape(iconBitmapSize);
     }
 
-    private static List<DisplayOption> getPredefinedDeviceProfiles(
-            @NonNull LauncherDisplayInfo displayInfo,
-            @Nullable String gridName,
-            boolean isFixedLandscapeMode
-    ) {
-        List<DisplayOption> profiles = DisplayOption.getPredefinedDisplayOptions(
-                displayInfo, isFixedLandscapeMode);
-
-        ArrayList<DisplayOption> filteredProfiles = new ArrayList<>();
-        if (!TextUtils.isEmpty(gridName)) {
-            for (DisplayOption option : profiles) {
-                if (gridName.equals(option.grid.name)
-                        && (option.grid.isEnabled(displayInfo.getDeviceType()))) {
-                    filteredProfiles.add(option);
-                }
-            }
-        }
-        if (filteredProfiles.isEmpty() && TextUtils.isEmpty(gridName)) {
-            // Use the default options since gridName is empty and there's no valid grids.
-            for (DisplayOption option : profiles) {
-                if (option.canBeDefault) {
-                    filteredProfiles.add(option);
-                }
-            }
-        } else if (filteredProfiles.isEmpty()) {
-            // In this case we had a grid selected but we couldn't find it.
-            filteredProfiles.addAll(profiles);
-        }
-        if (filteredProfiles.isEmpty()) {
-            throw new RuntimeException("No display option with canBeDefault=true");
-        }
-        return filteredProfiles;
-    }
-
     /**
      * @return all the grid options that can be shown on the device
      */
@@ -659,6 +511,11 @@ public class InvariantDeviceProfile {
         return density;
     }
 
+    @Override
+    public String toString() {
+        return "IDP(numRows=" + numRows + ",numColumns=" + numColumns + ")";
+    }
+
     /**
      * Apply any Partner customization grid overrides.
      *
@@ -686,77 +543,6 @@ public class InvariantDeviceProfile {
         }
     }
 
-    private static float dist(float x0, float y0, float x1, float y1) {
-        return (float) Math.hypot(x1 - x0, y1 - y0);
-    }
-
-    private static DisplayOption invDistWeightedInterpolate(
-            LauncherDisplayInfo displayInfo, List<DisplayOption> points,
-            @DeviceType int deviceType) {
-        float minWidth = Float.MAX_VALUE;
-        float minHeight = Float.MAX_VALUE;
-        for (WindowBounds bounds : displayInfo.supportedBounds) {
-            boolean isLargeScreen = displayInfo.isLargeScreen(bounds);
-            if (isLargeScreen && deviceType == TYPE_MULTI_DISPLAY) {
-                // For split displays, take half width per page
-                minWidth = Math.min(minWidth,
-                        dpiFromPx(bounds.availableSize.x / 2, bounds.densityDpi));
-                minHeight = Math.min(minHeight,
-                        dpiFromPx(bounds.availableSize.y, bounds.densityDpi));
-
-            } else if (!isLargeScreen && bounds.isLandscape()) {
-                // We will use transposed layout in this case
-                minWidth = Math.min(minWidth,
-                        dpiFromPx(bounds.availableSize.y, bounds.densityDpi));
-                minHeight = Math.min(minHeight,
-                        dpiFromPx(bounds.availableSize.x, bounds.densityDpi));
-            } else {
-                minWidth = Math.min(minWidth,
-                        dpiFromPx(bounds.availableSize.x, bounds.densityDpi));
-                minHeight = Math.min(minHeight,
-                        dpiFromPx(bounds.availableSize.y, bounds.densityDpi));
-            }
-        }
-
-        float width = minWidth;
-        float height = minHeight;
-
-        // Sort the profiles based on the closeness to the device size
-        points.sort((a, b) ->
-                Float.compare(dist(width, height, a.minWidthDps, a.minHeightDps),
-                        dist(width, height, b.minWidthDps, b.minHeightDps)));
-
-        DisplayOption closestPoint = points.get(0);
-        GridOption closestOption = closestPoint.grid;
-        float weights = 0;
-
-        if (dist(width, height, closestPoint.minWidthDps, closestPoint.minHeightDps) == 0) {
-            return closestPoint;
-        }
-
-        // Calculate the weighted average as
-        // out = (w1 * p1 + w2 * p2 + w3 * p3...) / (w1 + w2 + w3...)
-        DisplayOption out = DisplayOption.createEmpty(displayInfo.context, closestOption);
-        for (int i = 0; i < points.size() && i < KNEARESTNEIGHBOR; ++i) {
-            DisplayOption p = points.get(i);
-            float w = weight(width, height, p.minWidthDps, p.minHeightDps, WEIGHT_POWER);
-            weights += w;
-            // out = out + w * p, for any boolean properties, we just take their union
-            out.merge(p, (b1, b2) -> b1 || b2, (f1, f2) -> f1 + w * f2);
-        }
-        final float combinedWeight = weights;
-        // out = out / combinedWeight
-        out.merge(out, (b1, b2) -> b1, (f1, f2) -> f1 / combinedWeight);
-
-        // Since the bitmaps are persisted, ensure that all bitmap sizes are not larger than
-        // predefined size to avoid cache invalidation
-        for (int i = 0; i < out.iconSizes.length; i++) {
-            out.iconSizes[i] = Math.min(out.iconSizes[i], closestPoint.iconSizes[i]);
-        }
-
-        return out;
-    }
-
     private static float[] multiplyDimensions(float[] dimensions, float scale) {
         float[] out = new float[dimensions.length];
         for (int i = 0; i < dimensions.length; i++) {
@@ -764,20 +550,30 @@ public class InvariantDeviceProfile {
         }
         return out;
     }
-
     public LauncherPrefs getLauncherPrefs() {
         return mPrefs;
     }
 
+
+    /** Creates a DeviceProfile for a secondary display using the provided displayContext */
     public DeviceProfile createDeviceProfileForSecondaryDisplay(Context displayContext) {
+        LauncherDisplayInfo displayInfo = new LauncherDisplayInfo(displayContext, mWMProxy);
+
+        // Get predefined profiles for provided displayInfo without using any main device's pref.
+        DisplayOptionSpec secondaryDisplayOptionSpec = parseWeightedPredefinedDisplayOption(
+                displayInfo,
+                /* gridName */ null,
+                /* isFixedLandscapeMode */ false,
+                /* filterColumnCount */ -1
+        ).grid.getDisplayOptionSpec().mapTypeIndex(displayInfo.realBounds.isLandscape());
+
         // Disable transpose layout and use external display so that the icons are scaled properly
-        return newDPBuilder(new LauncherDisplayInfo(displayContext, mWMProxy))
+        return newDPBuilder(displayInfo)
                 .setIsMultiDisplay(false)
                 .setExternalDisplay(true)
-                .setWindowBounds(mWMProxy.getRealBounds(
-                        displayContext, mWMProxy.getDisplayInfo(displayContext)))
+                .setWindowBounds(displayInfo.realBounds)
                 .setTransposeLayoutWithOrientation(false)
-                .setSecondaryDisplayOptionSpec()
+                .setDisplayOptionSpec(secondaryDisplayOptionSpec)
                 .build();
     }
 
@@ -805,14 +601,6 @@ public class InvariantDeviceProfile {
             }
         }
         return bestMatch;
-    }
-
-    private static float weight(float x0, float y0, float x1, float y1, float pow) {
-        float d = dist(x0, y0, x1, y1);
-        if (Float.compare(d, 0f) == 0) {
-            return Float.POSITIVE_INFINITY;
-        }
-        return (float) (WEIGHT_EFFICIENT / Math.pow(d, pow));
     }
 
     /**
@@ -852,72 +640,4 @@ public class InvariantDeviceProfile {
          */
         void onIdpChanged(boolean modelPropertiesChanged);
     }
-
-    /** Returns {@link DisplayOptionSpec} for the provided displayInfo. */
-    static DisplayOptionSpec createDisplayOptionSpec(
-            LauncherDisplayInfo displayInfo, boolean isLandscape) {
-        // Get predefined profiles for provided displayInfo without using any main device's pref.
-        List<DisplayOption> allOptions = getPredefinedDeviceProfiles(displayInfo,
-                /* gridName= */ null,
-                /* isFixedLandscapeMode= */ false);
-        return new DisplayOptionSpec(
-                invDistWeightedInterpolate(displayInfo, allOptions,
-                        displayInfo.getDeviceType()), isLandscape);
-    }
-
-    /** Class to expose properties required for external displays to {@link DeviceProfile} */
-    public static final class DisplayOptionSpec {
-        public final int typeIndex;
-        public final int numShownHotseatIcons;
-        public final int numAllAppsColumns;
-        @XmlRes public final int hotseatSpecsId;
-        @XmlRes public final int workspaceCellSpecsId;
-        @XmlRes public final int workspaceSpecsId;
-        @XmlRes public final int allAppsSpecsId;
-        @XmlRes public final int folderSpecsId;
-        @XmlRes public final int allAppsCellSpecsId;
-        public final boolean startAlignTaskbar;
-
-        DisplayOptionSpec(DisplayOption displayOption, boolean isLandscape) {
-            typeIndex = isLandscape ? INDEX_LANDSCAPE : INDEX_DEFAULT;
-            numShownHotseatIcons = displayOption.grid.numHotseatIcons;
-            numAllAppsColumns = displayOption.grid.numAllAppsColumns;
-            hotseatSpecsId = displayOption.grid.hotseatSpecsId;
-            workspaceCellSpecsId = displayOption.grid.workspaceCellSpecsId;
-            workspaceSpecsId = displayOption.grid.workspaceSpecsId;
-            allAppsSpecsId = displayOption.grid.allAppsSpecsId;
-            folderSpecsId = displayOption.grid.folderSpecsId;
-            allAppsCellSpecsId = displayOption.grid.allAppsCellSpecsId;
-            startAlignTaskbar = displayOption.startAlignTaskbar[typeIndex];
-        }
-
-        DisplayOptionSpec(InvariantDeviceProfile inv, boolean isTwoPanels, boolean isLandscape) {
-            if (isTwoPanels) {
-                if (isLandscape) {
-                    typeIndex = INDEX_TWO_PANEL_LANDSCAPE;
-                } else {
-                    typeIndex = INDEX_TWO_PANEL_PORTRAIT;
-                }
-            } else {
-                if (isLandscape) {
-                    typeIndex = INDEX_LANDSCAPE;
-                } else {
-                    typeIndex = INDEX_DEFAULT;
-                }
-            }
-            numShownHotseatIcons =
-                    isTwoPanels ? inv.numDatabaseHotseatIcons : inv.numShownHotseatIcons;
-            numAllAppsColumns = isTwoPanels ? inv.numDatabaseAllAppsColumns : inv.numAllAppsColumns;
-            hotseatSpecsId = isTwoPanels ? inv.hotseatSpecsTwoPanelId : inv.hotseatSpecsId;
-            workspaceCellSpecsId = isTwoPanels ? inv.workspaceCellSpecsTwoPanelId
-                    : inv.workspaceCellSpecsId;
-            workspaceSpecsId = isTwoPanels ? inv.workspaceSpecsTwoPanelId : inv.workspaceSpecsId;
-            allAppsSpecsId = isTwoPanels ? inv.allAppsSpecsTwoPanelId : inv.allAppsSpecsId;
-            folderSpecsId = isTwoPanels ? inv.folderSpecsTwoPanelId : inv.folderSpecsId;
-            allAppsCellSpecsId =
-                    isTwoPanels ? inv.allAppsCellSpecsTwoPanelId : inv.allAppsCellSpecsId;
-            startAlignTaskbar = inv.startAlignTaskbar[typeIndex];
-        }
-    }
-
 }

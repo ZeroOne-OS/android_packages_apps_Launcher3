@@ -16,8 +16,6 @@
 
 package com.android.launcher3.dagger;
 
-import static com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE;
-
 import android.content.Context;
 
 import androidx.annotation.Nullable;
@@ -38,6 +36,7 @@ import com.android.launcher3.graphics.GlowMaskCache;
 import com.android.launcher3.graphics.GridCustomizationsProxy;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.graphics.theme.ThemePreference;
+import com.android.launcher3.homescreenfiles.FileOperationServiceProxy;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesProvider;
 import com.android.launcher3.icons.IconChangeTracker;
 import com.android.launcher3.icons.LauncherIcons.IconPool;
@@ -53,13 +52,15 @@ import com.android.launcher3.model.TestableModelState;
 import com.android.launcher3.model.repository.HomeScreenRepository;
 import com.android.launcher3.model.repository.StringCacheRepository;
 import com.android.launcher3.notification.NotificationRepository;
-import com.android.launcher3.organizer.dagger.OrganizerComponent;
+import com.android.launcher3.organizer.OrganizerComponent;
 import com.android.launcher3.pm.InstallSessionHelper;
 import com.android.launcher3.pm.UserCache;
-import com.android.launcher3.popup.PopupDataRepository;
+import com.android.launcher3.provider.RestoreDbTaskHandler;
 import com.android.launcher3.qsb.OSEManager;
 import com.android.launcher3.qsb.OseWidgetManager;
+import com.android.launcher3.qsb.OseWidgetOptionsProvider;
 import com.android.launcher3.qsb.QsbWidgetFactory;
+import com.android.launcher3.qsb.SearchRoleApi;
 import com.android.launcher3.testing.TestInformationHandler;
 import com.android.launcher3.util.ApiWrapper;
 import com.android.launcher3.util.DaggerSingletonTracker;
@@ -77,13 +78,17 @@ import com.android.launcher3.util.SettingsCache;
 import com.android.launcher3.util.TaskbarModeUtil;
 import com.android.launcher3.util.VibratorWrapper;
 import com.android.launcher3.util.WallpaperColorHints;
+import com.android.launcher3.util.WindowBlurStateConstants;
 import com.android.launcher3.util.coroutines.ProductionDispatchers;
 import com.android.launcher3.util.window.RefreshRateTracker;
 import com.android.launcher3.util.window.WindowManagerProxy;
+import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.LauncherWidgetHolder.WidgetHolderFactory;
+import com.android.launcher3.widget.WidgetHostProvider;
 import com.android.launcher3.widget.custom.CustomWidgetManager;
 import com.android.launcher3.widget.util.WidgetSizeHandler;
 import com.android.launcher3.widgetpicker.WidgetPickerComposeWrapper;
+import com.android.launcher3.widgetpicker.datasource.WidgetCreatorAppPackageProvider;
 
 import dagger.BindsInstance;
 
@@ -101,6 +106,8 @@ public interface LauncherBaseAppComponent {
     DaggerSingletonTracker getDaggerSingletonTracker();
     ApiWrapper getApiWrapper();
     CustomWidgetManager getCustomWidgetManager();
+    /** Returns the {@link WidgetCreatorAppPackageProvider} instance. */
+    WidgetCreatorAppPackageProvider getWidgetCreatorAppPackageProvider();
     DynamicResource getDynamicResource();
     InstallSessionHelper getInstallSessionHelper();
     ItemInstallQueue getItemInstallQueue();
@@ -122,21 +129,29 @@ public interface LauncherBaseAppComponent {
     IconPool getIconPool();
     RemoveAnimationSettingsTracker getRemoveAnimationSettingsTracker();
     LauncherAppState getLauncherAppState();
-    LauncherRestoreEventLogger getLauncherRestoreEventLogger();
     GridCustomizationsProxy getGridCustomizationsProxy();
     FolderNameSuggestionLoader getFolderNameSuggestionLoader();
     LoaderCursorFactory getLoaderCursorFactory();
     WidgetHolderFactory getWidgetHolderFactory();
+    WidgetHostProvider getWidgetHostProvider();
     RefreshRateTracker getFrameRateProvider();
     InstantAppResolver getInstantAppResolver();
     DumpManager getDumpManager();
     StatsLogManager.StatsLogManagerFactory getStatsLogManagerFactory();
+    /** Returns the instance of LauncherRestoreEventLogger. */
+    LauncherRestoreEventLogger getRestoreEventLogger();
     ActivityContextComponent.Builder getActivityContextComponentBuilder();
     WidgetPickerComposeWrapper getWidgetPickerComposeWrapper();
     WidgetSizeHandler getWidgetSizeHandler();
     MainProcessInitializer getMainProcessInitializer();
+    /** Returns the factory for creating LauncherAppWidgetHostView */
+    LauncherAppWidgetHostView.Factory getWidgetViewFactory();
+
     OseWidgetManager getOseWidgetManager();
     OSEManager getOseManager();
+    OseWidgetOptionsProvider getOseWidgetOptionsProvider();
+    SearchRoleApi getSearchRoleApi();
+
     TestInformationHandler getTestInformationHandler();
     TaskbarModeUtil getTaskbarModeUtil();
     ProductionDispatchers getProductionDispatchers();
@@ -155,11 +170,9 @@ public interface LauncherBaseAppComponent {
     /** Returns reference to various model objects used for test verification */
     TestableModelState getTestableModelState();
 
-    /** Popup data mapping for [ItemInfo] */
-    PopupDataRepository getPopupDataRepository();
-
     NotificationRepository getNotificationRepository();
     HomeScreenFilesProvider getHomeScreenFilesProvider();
+    FileOperationServiceProxy getFileOperationServiceProxy();
 
     /** Preferences for icon theme */
     ThemePreference getThemePreference();
@@ -171,7 +184,7 @@ public interface LauncherBaseAppComponent {
     QsbWidgetFactory getQsbWidgetFactory();
 
     /** Tracker for cross window blur enabled state */
-    @Named(WINDOW_BLUR_STATE) ListenableRef<Boolean> getWindowBlurState();
+    @Named(WindowBlurStateConstants.WINDOW_BLUR_STATE) ListenableRef<Boolean> getWindowBlurState();
 
     /** Returns the StringCacheRepoRepository */
     StringCacheRepository getStringCacheRepoRepository();
@@ -193,6 +206,10 @@ public interface LauncherBaseAppComponent {
 
     /** Caches BitmapShaders for glow effects */
     GlowMaskCache getGlowMaskCache();
+
+    /** RestoreDbTaskFactory used in testing, otherwise, it is injected normally **/
+    @VisibleForTesting
+    RestoreDbTaskHandler getRestoreDbTaskFactory();
 
     WallpaperService getWallpaperService();
 

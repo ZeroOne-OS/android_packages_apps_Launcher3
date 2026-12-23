@@ -25,6 +25,7 @@ import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Picture
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderEffect
@@ -34,10 +35,15 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
+import android.view.View.LAYER_TYPE_HARDWARE
+import android.view.View.LAYER_TYPE_NONE
 import android.view.ViewParent
+import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.allViews
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.launcher3.Flags.enableBlurForComposeMenus
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherState
@@ -46,6 +52,7 @@ import com.android.launcher3.anim.Motion
 import com.android.launcher3.dagger.ActivityContextSingleton
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
+import com.android.launcher3.popup.PopupContainer
 import com.android.launcher3.statemanager.StateManager
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE
@@ -57,33 +64,30 @@ import javax.inject.Named
 import kotlin.math.roundToInt
 
 /**
- * Quickstep implementation of the helper class that creates and updates the blur drawable used
- * for folders and the homescreen popup.
+ * Quickstep implementation of the helper class that creates and updates the blur drawable used for
+ * folders and the homescreen popup.
  */
 @ActivityContextSingleton
-class QuickstepBackgroundBlurHelper
+open class QuickstepBackgroundBlurHelper
 @Inject
 constructor(
     private val activityContext: ActivityContext,
-    @Named(WINDOW_BLUR_STATE) private val blurState: ListenableRef<Boolean>,
+    @Named(WindowBlurStateConstants.WINDOW_BLUR_STATE) private val blurState: ListenableRef<Boolean>,
 ) : BlurBackgroundHelper() {
 
     private val context = activityContext.asContext()
 
-    // Both radii follow the user's blur depth setting, which until now only reached the wallpaper
-    // blur in overview. Read once per helper, like the rest of the prefs this class caches: the
-    // setting restarts the launcher when it changes.
+    // The radii follow the user's blur depth setting. Read once per helper, like the rest of the
+    // prefs this class caches: the setting restarts the launcher when it changes.
     private val blurScale = Motion.blurScale(context)
 
     private val folderBlurRadius =
         context.resources.getDimension(R.dimen.folder_blur_radius) * blurScale
-
+    private val folderCornerRadius = Themes.getDialogCornerRadius(context)
     private val popupBlurRadius =
-        (context.resources.getDimensionPixelSize(R.dimen.popup_blur_radius) * blurScale).toInt()
+        context.resources.getDimension(R.dimen.popup_blur_radius) * blurScale
 
-    private val cornerRadius = Themes.getDialogCornerRadius(context)
-    private val workspaceBlurRenderNode = RenderNode("workspaceBlur")
-    private val workspaceBlurRenderNodeOutline = Outline()
+    @VisibleForTesting val snapshotRendererForFolder = SnapshotRenderer("folder", activityContext)
     private val bounds = Rect()
     // The dock and search pills this helper gave a background, so a wallpaper or blur-mode change
     // can give them the background that fits it (blurred static wallpaper, or cross-window SF blur)
@@ -106,7 +110,6 @@ constructor(
     private var wallpaperCallbacksRegistered = false
     private var offsetListenerRegistered = false
     private var stateListenerRegistered = false
-    private var isRecordingWorkspaceBlur = false
 
     @Volatile
     private var realtimeHomeBlur: Boolean = readRealtimeHomeBlur()
@@ -150,87 +153,165 @@ constructor(
                 }
     }
 
+    @VisibleForTesting val snapshotRendererForMenu = SnapshotRenderer("menu", activityContext)
+
+    override fun createBlurDrawable(
+        view: View,
+        blurRadius: Int,
+        topCornerRadius: Float,
+        bottomCornerRadius: Float,
+    ): Drawable? {
+        return view.viewRootImpl.createBackgroundBlurDrawable().apply {
+            setBlurRadius(blurRadius)
+            setCornerRadius(
+                topCornerRadius,
+                topCornerRadius,
+                bottomCornerRadius,
+                bottomCornerRadius,
+            )
+            setVisible(false, false)
+        }
+    }
+
     override fun prepareToOpenFolder(folder: Folder) {
         if (!isFolderBlurEnabled()) {
             return
         }
+        folderCloseComplete()
 
         val folderIcon = folder.folderIcon
         val folderNameVisibility: Int = folderIcon.folderName.visibility
         val isIconVisible = folderIcon.iconVisible
+        val openedFolder = Folder.getOpen(activityContext)
+        val folderVisibility = openedFolder?.visibility ?: View.VISIBLE
 
-        folderIcon.setTextVisible(false)
-        folderIcon.setIconVisible(false)
-
-        val dragLayer = activityContext.dragLayer
-
-        // Exclude other folders attached to the drag layer to protect against
-        // a possible RenderThread crash
-        val openFolders =
-            (0 until dragLayer.childCount)
-                .mapNotNull { dragLayer.getChildAt(it) as? Folder }
-        openFolders.forEach { it.visibility = View.INVISIBLE }
-
-        val canvas =
-            workspaceBlurRenderNode.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
-        isRecordingWorkspaceBlur = true
         try {
-            dragLayer.draw(canvas)
+            folderIcon.setTextVisible(false)
+            folderIcon.setIconVisible(false)
+
+            openedFolder?.visibility = View.INVISIBLE
+
+            snapshotRendererForFolder.takeSnapshot()
         } finally {
-            isRecordingWorkspaceBlur = false
-            workspaceBlurRenderNode.endRecording()
+            folderIcon.folderName.visibility = folderNameVisibility
+            folderIcon.setIconVisible(isIconVisible)
+
+            openedFolder?.visibility = folderVisibility
         }
-        workspaceBlurRenderNode.setPosition(0, 0, dragLayer.getWidth(), dragLayer.getHeight())
+    }
 
-        openFolders.forEach { it.visibility = View.VISIBLE; it.invalidate() }
+    override fun prepareToOpenContextualMenu() {
+        if (!isBlurEnabled() || !enableBlurForComposeMenus()) {
+            return
+        }
 
-        folderIcon.folderName.visibility = folderNameVisibility
-        folderIcon.setIconVisible(isIconVisible)
+        val openedFolder = Folder.getOpen(activityContext)
+        val openedMenu = PopupContainer.getOpen(activityContext)
+        val folderVisibility = openedFolder?.visibility ?: View.VISIBLE
+        val menuVisibility = openedMenu?.visibility ?: View.VISIBLE
+
+        try {
+            openedFolder?.visibility = View.INVISIBLE
+            openedMenu?.visibility = View.INVISIBLE
+
+            snapshotRendererForMenu.takeSnapshot()
+        } finally {
+            openedFolder?.visibility = folderVisibility
+            openedMenu?.visibility = menuVisibility
+        }
     }
 
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        if (!isFolderBlurEnabled()) {
+        if (!isFolderBlurEnabled() || snapshotRendererForFolder.isTakingSnapshot) {
             return
         }
 
         drawCrossWindowBlur(canvas, pathWrapper, view)
-        drawWorkspaceBlur(canvas, pathWrapper?.path, view)
+        drawWorkspaceBlurForFolder(canvas, pathWrapper?.path, view)
     }
 
-    private fun drawWorkspaceBlur(canvas: Canvas, path: Path?, view: View) {
-        if (!workspaceBlurRenderNode.hasDisplayList()) {
+    override fun drawBlurForContextualMenu(
+        drawable: Drawable?,
+        canvas: Canvas,
+        bounds: Rect,
+        cornerRadius: Float,
+    ) {
+        if (
+            !isBlurEnabled() ||
+                !enableBlurForComposeMenus() ||
+                snapshotRendererForMenu.isTakingSnapshot
+        ) {
             return
         }
+
+        drawCrossWindowBlur(drawable, bounds.width(), bounds.height(), canvas)
+        drawWorkspaceBlurForMenu(canvas, bounds, cornerRadius)
+    }
+
+    private fun drawCrossWindowBlur(drawable: Drawable?, width: Int, height: Int, canvas: Canvas) {
+        val d = drawable ?: return
+        d.let {
+            if (it is BackgroundBlurDrawable) {
+                it.setVisible(true, false)
+                it.setBounds(0, 0, width, height)
+                it.draw(canvas)
+            }
+        }
+    }
+
+    private fun drawWorkspaceBlurForFolder(canvas: Canvas, path: Path?, view: View) {
+        val renderNode = snapshotRendererForFolder.workspaceBlurRenderNode
         val radius = effectiveFolderBlurRadius()
-        if (radius <= 0f) {
+        if (!renderNode.hasDisplayList() || radius <= 0f) {
             return
         }
-        workspaceBlurRenderNode.translationX = -view.left.toFloat()
-        workspaceBlurRenderNode.translationY = -view.top.toFloat()
+
+        renderNode.translationX = -view.left.toFloat()
+        // Cannot use Folder#getTranslationY() directly because we reset it to 0 before animating
+        // in KeyboardInsetAnimationCallback. Each of the frame of the animation setTranslationY(),
+        // but that doesn't trigger a BackgroundBlurDrawable update. The best solution here is to
+        // to set the final translationY in onApplyWindowInsets and call it a day.
+        renderNode.translationY = -view.top.toFloat() - folderTranslationYFromIme
 
         if (path != null && !path.isEmpty) {
-            workspaceBlurRenderNodeOutline.setPath(path)
-            workspaceBlurRenderNodeOutline.mPath.offset(view.left.toFloat(), view.top.toFloat())
+            snapshotRendererForFolder.outline.setPath(path)
+            snapshotRendererForFolder.outline.mPath.offset(view.left.toFloat(), view.top.toFloat())
         } else {
-            workspaceBlurRenderNodeOutline.setRoundRect(
+            snapshotRendererForFolder.outline.setRoundRect(
                 view.left,
                 view.top,
                 view.right,
                 view.bottom,
-                cornerRadius,
+                folderCornerRadius,
             )
         }
-        workspaceBlurRenderNode.setOutline(workspaceBlurRenderNodeOutline)
-        workspaceBlurRenderNode.setClipToOutline(true)
+        snapshotRendererForFolder.outline.offset(0, folderTranslationYFromIme.toInt())
+        renderNode.setOutline(snapshotRendererForFolder.outline)
+        renderNode.setClipToOutline(true)
 
-        workspaceBlurRenderNode.setRenderEffect(
-            RenderEffect.createBlurEffect(
-                radius,
-                radius,
-                Shader.TileMode.CLAMP
-            )
+        renderNode.setRenderEffect(
+            RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
         )
-        canvas.drawRenderNode(workspaceBlurRenderNode)
+        canvas.drawRenderNode(renderNode)
+    }
+
+    private fun drawWorkspaceBlurForMenu(canvas: Canvas, bounds: Rect, cornerRadius: Float) {
+        val renderNode = snapshotRendererForMenu.workspaceBlurRenderNode
+        if (!renderNode.hasDisplayList()) {
+            return
+        }
+
+        renderNode.translationX = -bounds.left.toFloat()
+        renderNode.translationY = -bounds.top.toFloat()
+
+        snapshotRendererForMenu.outline.setRoundRect(bounds, cornerRadius)
+        renderNode.setOutline(snapshotRendererForMenu.outline)
+        renderNode.setClipToOutline(true)
+
+        renderNode.setRenderEffect(
+            RenderEffect.createBlurEffect(popupBlurRadius, popupBlurRadius, Shader.TileMode.CLAMP)
+        )
+        canvas.drawRenderNode(renderNode)
     }
 
     private fun drawCrossWindowBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
@@ -249,14 +330,14 @@ constructor(
             d.setCornerRadius(pathWrapper.cornerRadius)
         } else {
             d.setBounds(0, 0, view.width, view.height)
-            d.setCornerRadius(cornerRadius)
+            d.setCornerRadius(folderCornerRadius)
         }
         d.draw(canvas)
     }
 
     override fun folderCloseComplete() {
-        if (workspaceBlurRenderNode.hasDisplayList()) {
-            workspaceBlurRenderNode.discardDisplayList()
+        if (snapshotRendererForFolder.workspaceBlurRenderNode.hasDisplayList()) {
+            snapshotRendererForFolder.workspaceBlurRenderNode.discardDisplayList()
         }
         folderBlurDrawable?.setVisible(false, false)
     }
@@ -303,7 +384,7 @@ constructor(
         val viewRoot = activityContext.dragLayer.viewRootImpl ?: return
         val surface = surfaceDrawable.mutate()
         val blurDrawable = viewRoot.createBackgroundBlurDrawable()?.apply {
-            setBlurRadius(popupBlurRadius)
+            setBlurRadius(popupBlurRadius.toInt())
             getPopupCornerRadii(surface, view).applyTo(this)
             setVisible(true, false)
         } ?: return
@@ -522,8 +603,8 @@ constructor(
         registerWallpaperCallbacks()
 
         val useStaticCached = !realtimeHomeBlur && BlurredWallpaper.isStatic(context)
-        if (useStaticCached || isRecordingWorkspaceBlur) {
-            if (!isRecordingWorkspaceBlur) {
+        if (useStaticCached || snapshotRendererForFolder.isTakingSnapshot) {
+            if (!snapshotRendererForFolder.isTakingSnapshot) {
                 releaseClosedFolderBlur(host)
             }
             if (!BlurredWallpaper.isStatic(context)) {
@@ -713,5 +794,44 @@ constructor(
             return drawable.getDrawable(0) as? BackgroundBlurDrawable
         }
         return null
+    }
+
+    class SnapshotRenderer(name: String, private val activityContext: ActivityContext) {
+
+        var isTakingSnapshot = false
+        val workspaceBlurRenderNode = RenderNode(name)
+        val outline = Outline()
+        private val workspaceSnapshot = Picture()
+
+        fun takeSnapshot() {
+            var reassignedViews: List<View> = emptyList()
+            try {
+                val dragLayer = activityContext.dragLayer
+                isTakingSnapshot = true
+                // Workaround for using the Picture API to draw hardware layer content when
+                // drawsWithRenderNode is false
+                reassignedViews =
+                    activityContext.dragLayer.allViews
+                        .filter { it.layerType == LAYER_TYPE_HARDWARE }
+                        .onEach { it.setLayerType(LAYER_TYPE_NONE, null) }
+                        .toList()
+                dragLayer.draw(
+                    workspaceSnapshot.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
+                )
+                workspaceSnapshot.endRecording()
+            } finally {
+                reassignedViews.forEach { v -> v.setLayerType(LAYER_TYPE_HARDWARE, null) }
+                isTakingSnapshot = false
+            }
+
+            workspaceSnapshot.draw(workspaceBlurRenderNode.beginRecording())
+            workspaceBlurRenderNode.setPosition(
+                0,
+                0,
+                workspaceSnapshot.width,
+                workspaceSnapshot.height,
+            )
+            workspaceBlurRenderNode.endRecording()
+        }
     }
 }

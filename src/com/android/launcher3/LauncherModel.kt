@@ -58,6 +58,7 @@ import java.io.PrintWriter
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Provider
@@ -94,6 +95,7 @@ constructor(
 
     @GuardedBy("mLock") private var mLoaderTask: LoaderTask? = null
     @GuardedBy("mLock") private var mLoadCompleteFuture = CompletableFuture<Unit>()
+    private val mPendingRebind = AtomicBoolean(false)
 
     // Indicates whether the current model data is valid or not.
     // We start off with everything not loaded. After that, we assume that
@@ -182,7 +184,13 @@ constructor(
     /** Rebinds all existing callbacks with already loaded model */
     fun rebindCallbacks(reason: String) {
         if (useModelRepositoryBinding() && isActive()) {
-            MODEL_EXECUTOR.execute { mBgDataModel.dispatchRebind(reason) }
+            if (!mPendingRebind.compareAndSet(/* expectedValue= */ false, /* newValue= */ true)) {
+                return
+            }
+            MODEL_EXECUTOR.execute {
+                mPendingRebind.set(/* newValue= */ false)
+                mBgDataModel.dispatchRebind(reason)
+            }
         } else {
             if (synchronized(mCallbacksList) { mCallbacksList.isNotEmpty() }) {
                 startLoader(reason)
@@ -249,9 +257,7 @@ constructor(
                 // issues that arise from that.
                 launcherBinder.bindAllApps()
                 launcherBinder.bindWidgets()
-
-                if (Flags.simplifiedLauncherModelBinding())
-                    installQueue.resumeModelPush(ItemInstallQueue.FLAG_LOADER_RUNNING)
+                installQueue.resumeModelPush(ItemInstallQueue.FLAG_LOADER_RUNNING)
                 return CompletableFuture.completedFuture(Unit)
             } else {
                 val task = loaderFactory.newLoaderTask(callerName, launcherBinder)
@@ -301,8 +307,7 @@ constructor(
                     mIsCommitted = true
                 }
             }
-            if (Flags.simplifiedLauncherModelBinding())
-                installQueue.resumeModelPush(ItemInstallQueue.FLAG_LOADER_RUNNING)
+            installQueue.resumeModelPush(ItemInstallQueue.FLAG_LOADER_RUNNING)
         }
 
         override fun close() {
@@ -426,8 +431,6 @@ constructor(
 
         @JvmStatic
         fun useModelRepositoryBinding() =
-            Flags.bindModelUsingRepository() &&
-                Flags.modelRepository() &&
-                Flags.simplifiedLauncherModelBinding()
+            Flags.bindModelUsingRepository()
     }
 }

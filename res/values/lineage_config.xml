@@ -17,4 +17,11 @@
     <!-- Sort sections of apps list, in case AlphabeticIndex (of current locale)
          returns duplicate labels for some reasons. -->
     <bool name="config_appsListSortSections">false</bool>
+
+    <!-- Allow rotation by default -->
+
+    <!-- Use fixed landscape mode by default -->
+
+    <!-- Use a full-screen AppDrawer for SecondaryDisplayLauncher -->
+    <bool name="config_secondaryLauncherOnlyAppDrawer">false</bool>
 </resources>

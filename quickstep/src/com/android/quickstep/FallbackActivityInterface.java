@@ -42,10 +42,10 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.statehandlers.DepthController;
 import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.taskbar.TaskbarInteractor;
+import com.android.launcher3.util.ContextTracker.ActivityTracker;
 import com.android.launcher3.util.DaggerSingletonObject;
 import com.android.launcher3.util.JoinedAnimator;
 import com.android.launcher3.util.ThreadedAnimator;
-import com.android.launcher3.views.ScrimColors;
 import com.android.quickstep.GestureState.GestureEndTarget;
 import com.android.quickstep.dagger.QuickstepBaseAppComponent;
 import com.android.quickstep.fallback.RecentsState;
@@ -100,10 +100,12 @@ public final class FallbackActivityInterface extends
     /** 6 */
     @Override
     public AnimationFactory prepareRecentsUI(
-            boolean activityVisible, Consumer<AnimatorControllerWithResistance> callback) {
+            @NonNull RecentsActivity container,
+            boolean activityVisible,
+            Consumer<AnimatorControllerWithResistance> callback) {
         notifyRecentsOfOrientation();
         DefaultAnimationFactory factory =
-                new DefaultAnimationFactory(callback) {
+                new DefaultAnimationFactory(container, callback) {
                     @Override
                     protected void createBackgroundToOverviewAnim(RecentsActivity container,
                             PendingAnimation pa) {
@@ -129,10 +131,9 @@ public final class FallbackActivityInterface extends
                 onInitListener.test(alreadyOnHome), RecentsActivity.ACTIVITY_TRACKER);
     }
 
-    @Nullable
     @Override
-    public RecentsActivity getCreatedContainer() {
-        return RecentsActivity.ACTIVITY_TRACKER.getCreatedContext();
+    protected ActivityTracker<RecentsActivity> getActivityTracker() {
+        return RecentsActivity.ACTIVITY_TRACKER;
     }
 
     @Nullable
@@ -167,7 +168,7 @@ public final class FallbackActivityInterface extends
     }
 
     @Override
-    public boolean switchToRecentsIfVisible(Animator.AnimatorListener animatorListener) {
+    public boolean switchToRecentsIfLauncherIsVisible(Animator.AnimatorListener animatorListener) {
         return false;
     }
 
@@ -236,11 +237,13 @@ public final class FallbackActivityInterface extends
 
     @Override
     public @Nullable ThreadedAnimator getParallelAnimationToGestureEndTarget(
-            GestureEndTarget endTarget, long duration, RecentsAnimationCallbacks callbacks) {
+            GestureEndTarget endTarget,
+            long duration,
+            @Nullable RecentsAnimationCallbacks callbacks) {
         TaskbarInteractor interactor = getTaskbarInteractor();
         ThreadedAnimator superAnimator = super.getParallelAnimationToGestureEndTarget(
                 endTarget, duration, callbacks);
-        if (interactor == null) {
+        if (interactor == null || callbacks == null) {
             return superAnimator;
         }
         ThreadedAnimator taskbarAnimator = interactor.getParallelAnimationToGestureEndTarget(
@@ -255,8 +258,7 @@ public final class FallbackActivityInterface extends
     }
 
     @Override
-    protected ScrimColors getOverviewScrimColorForState(RecentsActivity activity,
-            RecentsState state) {
+    protected int getOverviewScrimColorForState(RecentsActivity activity, RecentsState state) {
         return state.getScrimColor(activity);
     }
 }

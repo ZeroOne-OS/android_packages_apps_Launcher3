@@ -58,10 +58,10 @@ public class SecondaryDisplayDelegate {
     void onHomeIntent(Intent intent) {
     }
 
-    void onCreate() {
+    void onCreate(SecondaryDisplayLauncher secondaryDisplayLauncher) {
     }
 
-    void onDestroy() {
+    void onDestroy(SecondaryDisplayLauncher secondaryDisplayLauncher) {
     }
 
     void updateStashControllerStateFlags(int displayId, boolean isVisible) {

@@ -123,10 +123,17 @@ data class FolderAnimationData(
              * Background can have a scaled radius in drag and drop mode, so we need to add the
              * difference to keep the preview items centered.
              */
+            val scaledPreviewOffsetX =
+                if (scaleRelativeToDragLayer > 0f) {
+                    (initialPreviewItemOffsetX / scaleRelativeToDragLayer).toInt() +
+                        folderRadiusDifference
+                } else {
+                    folderRadiusDifference
+                }
             return FolderAnimationData(
                 isOpening = isOpening,
                 startScale = if (isOpening) initialFolderScale else 1f,
-                folderScale = initialFolderScale / scaleRelativeToDragLayer,
+                folderScale = folderScale,
                 xDistance = (initialX - layoutParams.x).toFloat(),
                 yDistance = (initialY - layoutParams.y).toFloat(),
                 contentHeightDifference = contentHeightDifference,
@@ -136,9 +143,7 @@ data class FolderAnimationData(
                 initialFolderWidth = initialFolderWidth,
                 initialFolderHeight = initialFolderHeight,
                 previewOffsetX = initialPreviewItemOffsetX + contentOffsetX,
-                scaledPreviewOffsetX =
-                    (initialPreviewItemOffsetX / scaleRelativeToDragLayer).toInt() +
-                        folderRadiusDifference,
+                scaledPreviewOffsetX = scaledPreviewOffsetX,
                 contentOffsetY = contentOffsetY,
                 defaultDuration =
                     content.resources.getInteger(R.integer.config_materialFolderExpandDuration),

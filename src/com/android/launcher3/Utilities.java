@@ -18,7 +18,6 @@ package com.android.launcher3;
 
 import static com.android.launcher3.Flags.enableCursorDrivenWorkflows;
 import static com.android.launcher3.Flags.enableMouseInteractionChanges;
-import static com.android.launcher3.Flags.reduceWorkspaceBlurUsage;
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR;
 import static com.android.launcher3.graphics.ShapeDelegate.DEFAULT_PATH_SIZE;
 import static com.android.launcher3.icons.IconNormalizer.ICON_VISIBLE_AREA_FACTOR;
@@ -40,9 +39,6 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
-import android.graphics.Color;
-import android.graphics.ColorFilter;
-import android.graphics.LightingColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -76,7 +72,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
-import androidx.core.graphics.ColorUtils;
 
 import com.android.launcher3.deviceprofile.DeviceProperties;
 import com.android.launcher3.graphics.ThemeManager;
@@ -88,8 +83,6 @@ import com.android.launcher3.views.BaseDragLayer;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -748,23 +741,6 @@ public static boolean useAlternativeQuickspaceUI(Context context) {
         }
     }
 
-    /**
-     * Make a color filter that blends a color into the destination based on a scalable amout.
-     *
-     * @param color to blend in.
-     * @param tintAmount [0-1] 0 no tinting, 1 full color.
-     * @return ColorFilter for tinting, or {@code null} if no filter is needed.
-     */
-    public static ColorFilter makeColorTintingColorFilter(int color, float tintAmount) {
-        if (tintAmount == 0f) {
-            return null;
-        }
-        return new LightingColorFilter(
-                // This isn't blending in white, its making a multiplication mask for the base color
-                ColorUtils.blendARGB(Color.WHITE, 0, tintAmount),
-                ColorUtils.blendARGB(0, color, tintAmount));
-    }
-
     public static Rect getViewBounds(@NonNull View v) {
         int[] pos = new int[2];
         v.getLocationOnScreen(pos);
@@ -775,7 +751,7 @@ public static boolean useAlternativeQuickspaceUI(Context context) {
      * Returns a list of screen-splitting options depending on the device orientation (split top for
      * portrait, split right for landscape)
      */
-    public static List<SplitPositionOption> getSplitPositionOptions(
+    public static SplitPositionOption getSplitPositionOption(
             DeviceProfile dp) {
         int splitIconRes;
         if (dp.getSysuiProfile().isLeftRightSplit()) {
@@ -786,12 +762,12 @@ public static boolean useAlternativeQuickspaceUI(Context context) {
         int stagePosition = dp.getSysuiProfile().isLeftRightSplit()
                 ? STAGE_POSITION_BOTTOM_OR_RIGHT
                 : STAGE_POSITION_TOP_OR_LEFT;
-        return Collections.singletonList(new SplitPositionOption(
+        return new SplitPositionOption(
                 splitIconRes,
                 R.string.recent_task_option_split_screen,
                 stagePosition,
                 STAGE_TYPE_MAIN
-        ));
+        );
     }
 
     /** Logs the Scale and Translate properties of a matrix. Ignores skew and perspective. */
@@ -985,8 +961,7 @@ public static boolean useAlternativeQuickspaceUI(Context context) {
      * "All apps" panel or the widget picker.
      */
     public static boolean shouldReduceWorkspaceBlurUsage(Context context) {
-        return reduceWorkspaceBlurUsage() && context.getResources().getBoolean(
-                R.bool.reduce_workspace_blur_usage);
+        return context.getResources().getBoolean(R.bool.reduce_workspace_blur_usage);
     }
 
     public static boolean isPackageInstalled(Context context, String pkg) {

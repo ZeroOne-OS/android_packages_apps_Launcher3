@@ -21,7 +21,6 @@ import static com.android.launcher3.logging.StatsLogManager.LAUNCHER_STATE_ALLAP
 
 import android.app.ActivityThread;
 import android.content.Context;
-import android.graphics.Color;
 
 import com.android.internal.jank.Cuj;
 import com.android.launcher3.DeviceProfile;
@@ -34,7 +33,6 @@ import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.anim.Motion;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
-import com.android.launcher3.views.ScrimColors;
 import com.android.systemui.shared.system.InteractionJankMonitorWrapper;
 
 import java.util.concurrent.TimeUnit;
@@ -133,7 +131,7 @@ public class AllAppsState extends LauncherState {
 
     @Override
     protected float getDepthUnchecked(ActivityContext context) {
-        return shouldReduceWorkspaceBlurUsage(context.asContext())
+        return Flags.allAppsSurface() || shouldReduceWorkspaceBlurUsage(context.asContext())
                 ? 0f
                 : context.getDeviceProfile().getBottomSheetProfile().getBottomSheetDepth();
     }
@@ -207,15 +205,14 @@ public class AllAppsState extends LauncherState {
     }
 
     @Override
-    public ScrimColors getWorkspaceScrimColor(Launcher launcher) {
+    public int getWorkspaceScrimColor(Launcher launcher) {
         if (Flags.allAppsSurface()) {
             // No scrim.
             return super.getWorkspaceScrimColor(launcher);
         }
-        int backgroundColor = AppDrawerStyle.applyDrawerOpacity(launcher,
+        return AppDrawerStyle.applyDrawerOpacity(launcher,
                 AppDrawerStyle.isCustomColorEnabled(launcher)
                         ? AppDrawerStyle.getCustomBackgroundColor(launcher)
                         : Themes.getAttrColor(launcher, R.attr.allAppsScrimColor));
-        return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
     }
 }

@@ -24,10 +24,8 @@ import android.util.ArraySet
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.DisplayCutout
-import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.DeviceType
-import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.logging.FileLog
 import com.android.launcher3.util.FlagDebugUtils.appendFlag
@@ -36,6 +34,7 @@ import com.android.launcher3.util.WindowBounds
 import com.android.launcher3.util.window.CachedDisplayInfo
 import com.android.launcher3.util.window.WindowManagerProxy
 import java.io.PrintWriter
+import java.io.StringWriter
 import java.util.Collections
 import java.util.StringJoiner
 import kotlin.math.min
@@ -47,14 +46,12 @@ constructor(
     // Display context
     @JvmField val context: Context,
     wmProxy: WindowManagerProxy,
-    isDesktopFormFactor: Boolean =
-        Flags.enableScalabilityForDesktopExperience() &&
-            context.resources.getBoolean(R.bool.desktop_form_factor),
     perDisplayBoundsCache: Map<CachedDisplayInfo, List<WindowBounds>> = ArrayMap(),
     defaultDensityDpi: Int = DisplayMetrics.DENSITY_DEVICE_STABLE,
     displayInfo: CachedDisplayInfo = wmProxy.getDisplayInfo(context),
     config: Configuration = context.resources.configuration,
 ) {
+
     // Cached property
     @JvmField val normalizedDisplayInfo: CachedDisplayInfo = displayInfo.normalize(wmProxy)
     @JvmField val rotation: Int = displayInfo.rotation
@@ -79,11 +76,11 @@ constructor(
     val perDisplayBounds =
         ArrayMap<CachedDisplayInfo, List<WindowBounds>>().apply { putAll(perDisplayBoundsCache) }
 
-    /** Returns whether the display is in desktop-first mode. */
-    @JvmField val isInDesktopFirstMode: Boolean = wmProxy.isDisplayDesktopFirst(context)
+    // Returns whether the display is in desktop-first mode.
+    val isInDesktopFirstMode: Boolean = wmProxy.isDisplayDesktopFirst(context)
 
-    /** Returns whether the taskbar is forced to be pinned when home is visible. */
-    private val mIsDesktopFormFactor: Boolean = isDesktopFormFactor
+    // Get Device Form Factor state from WindowManagerProxy
+    val isDesktopFormFactor: Boolean = wmProxy.isDesktopFormFactor(context)
     private val mIsExternalDisplay: Boolean = wmProxy.isExternalDisplay(context)
 
     /**
@@ -149,7 +146,7 @@ constructor(
      * External displays are always considered tablet.
      */
     fun isLargeScreen(bounds: WindowBounds): Boolean =
-        mIsDesktopFormFactor ||
+        isDesktopFormFactor ||
             smallestSizeDp(bounds) >= WindowManagerProxy.MIN_TABLET_WIDTH ||
             mIsExternalDisplay
 
@@ -171,7 +168,7 @@ constructor(
     @get:DeviceType
     val deviceType: Int
         get() {
-            if (mIsDesktopFormFactor) {
+            if (isDesktopFormFactor) {
                 return InvariantDeviceProfile.TYPE_DESKTOP
             }
 
@@ -206,14 +203,27 @@ constructor(
 
     fun dump(pw: PrintWriter) {
         pw.println("  normalizedDisplayInfo=$normalizedDisplayInfo")
-        pw.println("  rotation=$rotation")
-        pw.println("  fontScale=$fontScale")
-        pw.println("  densityDpi=$densityDpi")
-        pw.println("  navigationMode=" + navigationMode.name)
-        pw.println("  isInDesktopFirstMode=$isInDesktopFirstMode")
-        pw.println("  showDesktopFirstTaskbar=$showDesktopTaskbarForFreeformDisplay")
-        pw.println("  currentSize=$currentSize")
+        printProps { pw.println("  $it") }
         perDisplayBounds.forEach { (key, value) -> pw.println("  perDisplayBounds - $key: $value") }
+    }
+
+    private inline fun printProps(printCommand: (String) -> Unit) {
+        printCommand("rotation=$rotation")
+        printCommand("fontScale=$fontScale")
+        printCommand("densityDpi=$densityDpi")
+        printCommand("navigationMode=" + navigationMode.name)
+        printCommand("isInDesktopFirstMode=$isInDesktopFirstMode")
+        printCommand("showDesktopFirstTaskbar=$showDesktopTaskbarForFreeformDisplay")
+        printCommand("currentSize=$currentSize")
+    }
+
+    override fun toString(): String {
+        val writer = StringWriter()
+        writer.write("LauncherDisplayInfo(")
+        printProps { writer.write("$it,") }
+        writer.write("cutout=$cutout")
+        writer.write(")")
+        return writer.toString()
     }
 
     @JvmInline

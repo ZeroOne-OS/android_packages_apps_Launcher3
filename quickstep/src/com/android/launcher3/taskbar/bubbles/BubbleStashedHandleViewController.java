@@ -31,6 +31,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 
+import androidx.annotation.VisibleForTesting;
+
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.R;
 import com.android.launcher3.anim.RevealOutlineAnimation;
@@ -251,6 +253,12 @@ public class BubbleStashedHandleViewController {
         }
     }
 
+    /** Returns whether the handle is hidden for SysUI. */
+    @VisibleForTesting
+    public boolean isHiddenForSysui() {
+        return mHiddenForSysui;
+    }
+
     /**
      * Called when the handle should be hidden (or shown) because there are no bubbles
      * (or 1+ bubbles).
@@ -260,6 +268,12 @@ public class BubbleStashedHandleViewController {
             mHiddenForNoBubbles = hidden;
             updateVisibilityForStateChange();
         }
+    }
+
+    /** Returns whether the handle is hidden because there aren't bubbles. */
+    @VisibleForTesting
+    public boolean isHiddenForNoBubbles() {
+        return mHiddenForNoBubbles;
     }
 
     /**

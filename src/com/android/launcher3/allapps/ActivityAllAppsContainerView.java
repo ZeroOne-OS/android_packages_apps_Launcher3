@@ -15,7 +15,6 @@
  */
 package com.android.launcher3.allapps;
 
-import static com.android.launcher3.Flags.enableExpandingPauseWorkButton;
 import static com.android.launcher3.LauncherModel.useModelRepositoryBinding;
 import static com.android.launcher3.allapps.ActivityAllAppsContainerView.AdapterHolder.MAIN;
 import static com.android.launcher3.allapps.ActivityAllAppsContainerView.AdapterHolder.SEARCH;
@@ -33,15 +32,13 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.Path.Direction;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.Process;
@@ -76,13 +73,14 @@ import com.android.launcher3.Flags;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.InsettableFrameLayout;
+import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.search.AllAppsSearchUiDelegate;
+import com.android.launcher3.allapps.search.FloatingSearchInputView;
 import com.android.launcher3.allapps.search.SearchAdapterProvider;
-import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.keyboard.FocusedItemDecorator;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.model.StringCache;
@@ -91,8 +89,9 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.repository.StringCacheRepository;
 import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.recyclerview.AllAppsRecyclerViewPool;
+import com.android.launcher3.util.BlurBackgroundHelper;
+import com.android.launcher3.util.DefaultsValueProvider;
 import com.android.launcher3.util.ItemInfoMatcher;
-import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.Translucency;
 import com.android.launcher3.util.ViewEx;
@@ -161,8 +160,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private final Paint mNavBarScrimPaint;
     private final int mHeaderProtectionColor;
     private final int mPrivateSpaceBottomExtraSpace;
-    private final Path mTmpPath = new Path();
-    private final RectF mTmpRectF = new RectF();
     protected AllAppsPagedView mViewPager;
     protected FloatingHeaderView mHeader;
     protected final List<AllAppsRow> mAdditionalHeaderRows = new ArrayList<>();
@@ -173,7 +170,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /**
      * View that defines the search box. Result is rendered inside {@link #mSearchRecyclerView}.
      */
-    protected View mSearchContainer;
+    protected @NonNull View mSearchContainer;
     protected SearchUiManager mSearchUiManager;
     protected boolean mUsingTabs;
     protected RecyclerViewFastScroller mTouchHandler;
@@ -200,13 +197,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Nullable private RecyclerView.RecycledViewPool mListStyleViewPool;
     private ScrimView mScrimView;
     private int mHeaderColor;
-    private int mBottomSheetBackgroundColorBlurFallback;
-    private int mBottomSheetBackgroundColorOverBlur;
     /** Custom drawer color with opacity applied; used when {@link #mUseCustomBackgroundColor}. */
     private boolean mUseCustomBackgroundColor;
     private int mCustomBackgroundColor = Color.TRANSPARENT;
     private int mTabsProtectionAlpha;
     @Nullable private AllAppsTransitionController mAllAppsTransitionController;
+    private final int mFloatingSearchBarTotalHeight;
+    private final int mFloatingSearchBarBottomMargin;
+    private final int mFastScrollFloatingSearchMargin;
 
     @Nullable private String mSearchPlacement;
 
@@ -238,6 +236,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mHeaderProtectionColor = AppDrawerStyle.isCustomColorEnabled(context)
                 ? AppDrawerStyle.getCustomBackgroundColor(context)
                 : Themes.getAttrColor(context, R.attr.allappsHeaderProtectionColor);
+        Resources res = getResources();
+        mFloatingSearchBarTotalHeight = FloatingSearchInputView.calculateTotalHeight(res);
+        mFloatingSearchBarBottomMargin = res.getDimensionPixelSize(
+                R.dimen.floating_search_bar_bottom_margin);
+        mFastScrollFloatingSearchMargin = res.getDimensionPixelSize(
+                R.dimen.fastscroll_bottom_margin_floating_search);
 
         mWorkManager = new WorkProfileManager(
                 this,
@@ -278,6 +282,22 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     public AllAppsSearchUiDelegate getSearchUiDelegate() {
         return mSearchUiDelegate;
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        // If the allAppsSurface flag is enabled, All Apps must render inside the separate overlay
+        // window managed by TaskbarActivityContext instead of the standard Launcher activity. We
+        // check if a taskbar interactor is active (i.e., not running in a headless in-process unit
+        // test environment) to structurally block the in-process container view from accidentally
+        // becoming visible.
+        if (visibility == VISIBLE && Flags.allAppsSurface()
+                && mActivityContext.getTaskbarInteractor() != null) {
+            Log.e(TAG, "ActivityAllAppsContainerView set to VISIBLE while "
+                    + "allAppsSurface flag is enabled!", new Exception());
+            return;
+        }
+        super.setVisibility(visibility);
     }
 
     /**
@@ -326,7 +346,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         setClipChildren(false);
 
         mSearchContainer = inflateSearchBar();
-        if (!isSearchBarFloating()) {
+        if (isAllAppsFloatingSearchBarEnabled()) {
+            RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
+                    LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            int marginHorizontal = getResources().getDimensionPixelSize(
+                    R.dimen.floating_search_bar_horizontal_margin);
+            lp.setMargins(marginHorizontal, 0, marginHorizontal, mFloatingSearchBarBottomMargin);
+            addView(mSearchContainer, lp);
+            mSearchContainer.setFocusedByDefault(true);
+        } else if (!isSearchBarFloating()) {
             // Add the search box above everything else in this container (if the flag is enabled,
             // it's added to drag layer in onAttach instead).
             addView(mSearchContainer);
@@ -353,23 +382,15 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 /* Filter out A-Z apps */ itemInfo -> false);
         rebindAdapters(true /* force */);
         float cornerRadius = Themes.getDialogCornerRadius(getContext());
-        mBottomSheetCornerRadii = new float[]{
-                cornerRadius,
-                cornerRadius, // Top left radius in px
-                cornerRadius,
-                cornerRadius, // Top right radius in px
-                0,
-                0, // Bottom right
-                0,
-                0 // Bottom left
-        };
+        mBottomSheetCornerRadii = getAllAppsSheetCornerRadii(cornerRadius);
 
-        int layerFg = getContext().getColor(R.color.blur_shade_panel_fg);
-        int layerBg = getContext().getColor(R.color.blur_shade_panel_bg);
-        mBottomSheetBackgroundColorOverBlur = ColorUtils.compositeColors(layerFg, layerBg);
-        mBottomSheetBackgroundColorBlurFallback = getContext().getColor(
-                Utilities.isDarkTheme(getContext()) ? android.R.color.system_accent2_800
-                        : android.R.color.system_accent2_200);
+        // Hide the drag handle for desktop devices.
+        if (mActivityContext.getDeviceProfile().inv.deviceType
+                == InvariantDeviceProfile.TYPE_DESKTOP) {
+            View bottomSheetHandle = findViewById(R.id.bottom_sheet_handle);
+            bottomSheetHandle.setVisibility(GONE);
+        }
+
         mUseCustomBackgroundColor = AppDrawerStyle.isCustomColorEnabled(getContext());
         mCustomBackgroundColor = mUseCustomBackgroundColor
                 ? AppDrawerStyle.getCustomBackgroundColorWithOpacity(getContext())
@@ -413,17 +434,31 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /** Invoke when the current search session is finished. */
     public void onClearSearchResult() {
         getMainAdapterProvider().clearHighlightedItem();
-        animateToSearchState(false);
+        if (mActivityContext.getDeviceProfile().inv.deviceType
+                == InvariantDeviceProfile.TYPE_DESKTOP) {
+            // Perform jump cut on desktop devices to prevent animation issues.
+            animateToSearchState(false, 0);
+        } else {
+            animateToSearchState(false);
+        }
         rebindAdapters();
     }
 
     /**
      * Sets results list for search
+     *
+     * @param shouldScrollToTopOnChange {@code true} to scroll the search results list to the top
+     *                                  if the provided results are different to the currently
+     *                                  displayed results.
      */
-    public void setSearchResults(ArrayList<AdapterItem> results) {
+    public void setSearchResults(ArrayList<AdapterItem> results,
+            boolean shouldScrollToTopOnChange) {
         getMainAdapterProvider().clearHighlightedItem();
+
         if (getSearchResultList().setSearchResults(results)) {
-            getSearchRecyclerView().onSearchResultsChanged();
+            if (shouldScrollToTopOnChange) {
+                getSearchRecyclerView().scrollToTop();
+            }
         }
         if (results != null) {
             animateToSearchState(true);
@@ -433,15 +468,33 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /**
      * Sets results list for search.
      *
-     * @param searchResultCode indicates if the result is final or intermediate for a given query
-     *                         since we can get search results from multiple sources.
+     * @param searchResultCode          indicates if the result is final or intermediate for a given
+     *                                  query since we can get search results
+     *                                  from multiple sources.
+     * @param shouldScrollToTopOnChange {@code true} to scroll the search results list to the top
+     *                                  if the provided results are different to the currently
+     *                                  displayed results.
      */
-    public void setSearchResults(ArrayList<AdapterItem> results, int searchResultCode) {
-        setSearchResults(results);
+    public void setSearchResults(ArrayList<AdapterItem> results,
+            int searchResultCode, boolean shouldScrollToTopOnChange) {
+        setSearchResults(results, shouldScrollToTopOnChange);
         mSearchUiDelegate.onSearchResultsChanged(results, searchResultCode);
     }
 
-    private void animateToSearchState(boolean goingToSearch) {
+    /**
+     * Sets results list for search
+     */
+    public void setSearchResults(ArrayList<AdapterItem> results) {
+        setSearchResults(results, /* shouldScrollToTopOnChange */  true);
+    }
+
+    /**
+     * Animates the All Apps UI into or out of the search state.
+     *
+     * @param goingToSearch {@code true} to transition into the search state, {@code false} to
+     *                      transition back to the A-Z apps list.
+     */
+    @VisibleForTesting public void animateToSearchState(boolean goingToSearch) {
         animateToSearchState(goingToSearch, DEFAULT_SEARCH_TRANSITION_DURATION_MS);
     }
 
@@ -625,7 +678,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     /**
      * @return {@code true} if back gesture should exit search rather than change launcher state.
-      */
+     */
     public boolean shouldBackExitSearch() {
         return isSearching();
     }
@@ -646,7 +699,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mWorkManager.onActivePageChanged(currentActivePage);
     }
 
-    protected void rebindAdapters() {
+    /**
+     * Rebinds the adapters to the RecyclerView.
+     */
+    @VisibleForTesting
+    public void rebindAdapters() {
         rebindAdapters(false /* force */);
     }
 
@@ -692,11 +749,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mAH.get(AdapterHolder.MAIN).setup(mainRecyclerView, mPersonalMatcher);
             mAH.get(AdapterHolder.WORK).setup(workRecyclerView, mWorkManager.getItemInfoMatcher());
             workRecyclerView.setId(R.id.apps_list_view_work);
-            if (enableExpandingPauseWorkButton()
-                    || FeatureFlags.ENABLE_EXPANDING_PAUSE_WORK_BUTTON.get()) {
-                mAH.get(AdapterHolder.WORK).mRecyclerView.addOnScrollListener(
-                        mWorkManager.newScrollListener());
-            }
+            mAH.get(AdapterHolder.WORK).mRecyclerView.addOnScrollListener(
+                    mWorkManager.newScrollListener());
             mViewPager.getPageIndicator().setActiveMarker(AdapterHolder.MAIN);
             findViewById(R.id.tab_personal)
                     .setOnClickListener((View view) -> {
@@ -704,6 +758,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         if (mViewPager.snapToPage(AdapterHolder.MAIN)) {
                             mActivityContext.getStatsLogManager().logger()
                                     .log(LAUNCHER_ALLAPPS_TAP_ON_PERSONAL_TAB);
+                        } else {
+                            if (mainRecyclerView != null) {
+                                mainRecyclerView.smoothScrollToPosition(0);
+                            }
                         }
                     });
             findViewById(R.id.tab_work)
@@ -712,6 +770,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         if (mViewPager.snapToPage(AdapterHolder.WORK)) {
                             mActivityContext.getStatsLogManager().logger()
                                     .log(LAUNCHER_ALLAPPS_TAP_ON_WORK_TAB);
+                        } else {
+                            if (workRecyclerView != null) {
+                                workRecyclerView.smoothScrollToPosition(0);
+                            }
                         }
                     });
             setDeviceManagementResources();
@@ -759,6 +821,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         setupHeader();
 
+        if (mUsingTabs) {
+            int currentPage = mViewPager.getNextPage();
+            if (mAH.get(currentPage).mRecyclerView != null) {
+                mAH.get(currentPage).mRecyclerView.bindFastScrollbar(
+                        mFastScroller, ALL_APPS_SCROLLER);
+            }
+        }
         updateFastScrollerBottomMargin();
 
         if (mOneUiPagedView == null) {
@@ -767,6 +836,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.WORK).mRecyclerView);
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.SEARCH).mRecyclerView);
+
+        if (mHasPrivateApps) {
+            mPrivateProfileManager.reset();
+        }
     }
 
     /**
@@ -845,7 +918,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         removeCustomRules(rvContainer);
         removeCustomRules(getSearchRecyclerView());
-        if (isSearchBarHidden()) {
+        if (isSearchBarHidden() || isAllAppsFloatingSearchBarEnabled()) {
             mSearchContainer.setVisibility(View.GONE);
             alignParentTop(rvContainer, showTabs);
             alignParentTop(getSearchRecyclerView(), /* tabs= */ false);
@@ -910,7 +983,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mAdditionalHeaderRows.forEach(row -> mHeader.onPluginConnected(row, mActivityContext));
 
         removeCustomRules(mHeader);
-        if (isSearchBarFloating() || isSearchBarHidden() || isSearchBarAtBottom()) {
+        if (isSearchBarFloating() || isAllAppsFloatingSearchBarEnabled()
+                || isSearchBarHidden() || isSearchBarAtBottom()) {
             alignParentTop(mHeader, false /* includeTabsMargin */);
         } else {
             layoutBelowSearchContainer(mHeader, false /* includeTabsMargin */);
@@ -929,7 +1003,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void addChildrenForAccessibility(ArrayList<View> arrayList) {
         super.addChildrenForAccessibility(arrayList);
-        if (!Flags.floatingSearchBar()) {
+        if (!isSearchBarFloating() && !isAllAppsFloatingSearchBarEnabled()) {
             // Searchbox container is visually at the top of the all apps UI but it's present in
             // end of the children list.
             // We need to move the searchbox to the top in a11y tree for a11y services to read the
@@ -980,13 +1054,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (mUseCustomBackgroundColor) {
             return mCustomBackgroundColor;
         }
-        if (isBackgroundBlurEnabled()) {
-            return mBottomSheetBackgroundColorOverBlur;
-        }
-        return isFullscreenStyle()
-                ? AppDrawerStyle.applyDrawerOpacity(
-                        getContext(), mBottomSheetBackgroundColorBlurFallback)
-                : mBottomSheetBackgroundColorBlurFallback;
+        int color = BlurBackgroundHelper.Companion.getBlurPanelColor(mActivityContext.asContext(),
+                isBackgroundBlurEnabled());
+        return !isBackgroundBlurEnabled() && isFullscreenStyle()
+                ? AppDrawerStyle.applyDrawerOpacity(getContext(), color)
+                : color;
     }
 
     boolean isBackgroundBlurEnabled() {
@@ -994,10 +1066,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     /**
-     * @return true if the search bar is floating above this container (at the bottom of the screen)
+     * @return true if the search bar floats between Launcher states in DragLayer
+     * (legacy prototype gated by Flags.floatingSearchBar(), tracked by b/346408388).
      */
     protected boolean isSearchBarFloating() {
         return mSearchUiDelegate.isSearchBarFloating();
+    }
+
+    private boolean isAllAppsFloatingSearchBarEnabled() {
+        return Flags.allAppsFloatingSearchBar() && DefaultsValueProvider.get(
+                getContext()).getSupportsAllAppsFloatingSearchBar();
     }
 
     /**
@@ -1447,7 +1525,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     @Override
-    public void onDropCompleted(View target, DragObject d, boolean success) {}
+    public void onDropCompleted(@Nullable View target, DragObject d, boolean success) {}
 
     @Override
     public void setInsets(Rect insets) {
@@ -1466,14 +1544,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         setLayoutParams(mlp);
 
-        if (!grid.isVerticalBarLayout() || FeatureFlags.enableResponsiveWorkspace()) {
-            // Fullscreen styles start right below the status bar instead of the sheet offset.
-            int topPadding = isFullscreenStyle()
-                    ? insets.top
-                    : grid.getAllAppsProfile().getPadding().top;
-            setPadding(grid.getAllAppsProfile().getLeftRightMargin(), topPadding,
-                    grid.getAllAppsProfile().getLeftRightMargin(), 0);
-        }
+        // Fullscreen styles start right below the status bar instead of the sheet offset.
+        int topPadding = isFullscreenStyle()
+                ? insets.top
+                : grid.getAllAppsProfile().getPadding().top;
+        setPadding(grid.getAllAppsProfile().getLeftRightMargin(), topPadding,
+                grid.getAllAppsProfile().getLeftRightMargin(), 0);
         if (isSearchBarAtBottom()) {
             layoutSearchContainerBottom();
             updateFastScrollerBottomMargin();
@@ -1543,7 +1619,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         updateOneUiPageIndicatorState();
     }
 
-    private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
+    protected void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
         // In the paged style the page indicator (laid out above the nav bar) takes the insets.
         int bottomPadding = isSearchBarAtBottom() || mOneUiPagedView != null
                 ? 0 : Math.max(mInsets.bottom, mNavBarScrimHeight);
@@ -1553,6 +1629,48 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             adapterHolder.mPadding.right = grid.getAllAppsProfile().getPadding().right;
             adapterHolder.applyPadding();
         });
+        if (isAllAppsFloatingSearchBarEnabled()) {
+            updateFastScrollerMarginForBottomSearchBar();
+        }
+    }
+
+    private int getFloatingSearchBarBottomOffset() {
+        return mFloatingSearchBarTotalHeight + mFloatingSearchBarBottomMargin;
+    }
+
+    private void updateFastScrollerMarginForBottomSearchBar() {
+        if (mFastScroller == null || !isAllAppsFloatingSearchBarEnabled()) {
+            return;
+        }
+        MarginLayoutParams scrollerLayoutParams =
+                (MarginLayoutParams) mFastScroller.getLayoutParams();
+        if (scrollerLayoutParams == null) {
+            return;
+        }
+        scrollerLayoutParams.bottomMargin =
+                getFloatingSearchBarBottomOffset() + mFastScrollFloatingSearchMargin;
+    }
+
+    /** Sets padding and invokes applyPadding on the adapter holder. */
+    protected void applyAdapterPadding(AdapterHolder holder, int left, int right, int bottom) {
+        holder.mPadding.left = left;
+        holder.mPadding.right = right;
+        holder.mPadding.bottom = bottom;
+        holder.applyPadding();
+    }
+
+    /** Returns the bottom sheet corner radii. */
+    protected float[] getAllAppsSheetCornerRadii(float cornerRadius) {
+        return new float[]{
+                cornerRadius,
+                cornerRadius, // Top left radius in px
+                cornerRadius,
+                cornerRadius, // Top right radius in px
+                0,
+                0, // Bottom right
+                0,
+                0 // Bottom left
+        };
         applyOneUiPagePadding();
     }
 
@@ -1762,7 +1880,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     public Unit updateWorkUI() {
         setDeviceManagementResources();
         if (mWorkManager.getWorkUtilityView() != null) {
-            mWorkManager.getWorkUtilityView().updateStringFromCache();
+            mWorkManager.getWorkUtilityView().updateStringAndIcon();
         }
         inflateWorkCardsIfNeeded();
         return Unit.INSTANCE;
@@ -1869,6 +1987,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     @Override
+    public boolean hasOverlappingRendering() {
+        return false;
+    }
+
+    @Override
     public void getDrawingRect(Rect outRect) {
         super.getDrawingRect(outRect);
         outRect.offset(0, (int) getTranslationY());
@@ -1896,10 +2019,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * animation of backing out of all apps search view to all apps view.
      */
     public void setAllAppsSearchBackAnimatorListener(Animator.AnimatorListener listener) {
-        Preconditions.assertNotNull(mAllAppsTransitionController);
-        if (mAllAppsTransitionController == null) {
-            return;
-        }
+        if (mAllAppsTransitionController == null) return;
         mAllAppsTransitionController.setAllAppsSearchBackAnimationListener(listener);
     }
 
@@ -1934,14 +2054,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mHeaderPaint.setColor(backgroundColor);
         mHeaderPaint.setAlpha((int) (backgroundAlpha * 255));
 
-        mTmpRectF.set(
+        drawBottomSheetBackground(
+                canvas,
                 leftWithScale,
                 topWithScale,
                 rightWithScale,
-                bottomWithOffset);
-        mTmpPath.reset();
-        mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
-        canvas.drawPath(mTmpPath, mHeaderPaint);
+                bottomWithOffset,
+                mHeaderPaint);
 
         // TODO (b/414671116): Apply header protection whenever search bar is focused.
         // applyHeaderProtection(canvas, scale, backgroundAlpha, topNoScale, topWithScale,
@@ -1975,14 +2094,21 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         final FloatingHeaderView headerView = getFloatingHeaderView();
         // Start adding header protection if search bar or tabs will attach to the top.
         if (!isSearchBarFloating() || mUsingTabs) {
-            mTmpRectF.set(
+            // Clip to headerBottom because drawBottomSheetBackground extends the bottom edge
+            // by cornerRadius when bottom corners are flat. In header protection, headerBottom
+            // is in the middle of the screen, so clipping is required to prevent the bottom
+            // rounded corners from visibly bleeding into the app list below.
+            canvas.save();
+            canvas.clipRect(leftWithScale, topWithScale, rightWithScale,
+                    headerBottomWithScaleOnTablet);
+            drawBottomSheetBackground(
+                    canvas,
                     leftWithScale,
                     topWithScale,
                     rightWithScale,
-                    headerBottomWithScaleOnTablet);
-            mTmpPath.reset();
-            mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
-            canvas.drawPath(mTmpPath, mHeaderPaint);
+                    headerBottomWithScaleOnTablet,
+                    mHeaderPaint);
+            canvas.restore();
         }
 
         // If tab exist (such as work profile), extend header with tab height
@@ -2005,6 +2131,33 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     tabBottomWithScale,
                     mHeaderPaint);
         }
+    }
+
+    /**
+     * Draws a rounded rectangle for the bottom sheet background using {@link Canvas#drawRoundRect}
+     * with Skia's analytical fast GPU shader.
+     */
+    private void drawBottomSheetBackground(
+            Canvas canvas,
+            float left,
+            float top,
+            float right,
+            float bottom,
+            Paint paint) {
+        float cornerRadius = mBottomSheetCornerRadii[0];
+        // Index 4 is the bottom-right corner radius (bottomRightX). When 0, the bottom sheet has
+        // rounded top corners and square/flat bottom corners.
+        final boolean isBottomFlat = mBottomSheetCornerRadii[4] == 0;
+        if (isBottomFlat) {
+            // Android's native Canvas.drawRoundRect applies uniform rounding to all four corners
+            // and uses Skia's analytical fast GPU shader (GrRRectOp) without expensive CPU/GPU
+            // path vertex tessellation. Since Canvas lacks a single-call API for independent
+            // per-corner radii, we extend the bottom boundary downward by (+ cornerRadius) so that
+            // the rounded bottom corners fall below the visible viewport/panel bounds, leaving the
+            // top corners rounded and the visible bottom edge completely flat.
+            bottom += cornerRadius;
+        }
+        canvas.drawRoundRect(left, top, right, bottom, cornerRadius, cornerRadius, paint);
     }
 
     /**
@@ -2035,7 +2188,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /** Returns the position of the bottom edge of the header */
     public int getHeaderBottom() {
         int bottom = (int) getTranslationY() + mHeader.getClipTop();
-        if (isSearchBarFloating()) {
+        if (isSearchBarFloating() || isAllAppsFloatingSearchBarEnabled()) {
             return bottom + mBottomSheetBackground.getTop();
         }
         return bottom + mHeader.getTop();
@@ -2072,7 +2225,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         public final BaseAllAppsAdapter mAdapter;
         final RecyclerView.LayoutManager mLayoutManager;
         final AlphabeticalAppsList mAppsList;
-        final Rect mPadding = new Rect();
+        public final Rect mPadding = new Rect();
         AllAppsRecyclerView mRecyclerView;
         private OnFocusChangeListener mOnFocusChangeListener;
 
@@ -2115,7 +2268,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             applyPadding();
         }
 
-        void applyPadding() {
+        public void applyPadding() {
             if (mRecyclerView != null) {
                 int bottomOffset = 0;
                 if (isWork() && mWorkManager.getWorkUtilityView() != null) {
@@ -2130,7 +2283,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         bottomOffset = mPrivateSpaceBottomExtraSpace;
                     }
                 }
-                if (isSearchBarFloating()) {
+                if (isAllAppsFloatingSearchBarEnabled()) {
+                    bottomOffset += getFloatingSearchBarBottomOffset();
+                } else if (isSearchBarFloating()) {
                     bottomOffset += mSearchContainer.getHeight();
                 }
                 mRecyclerView.setPadding(mPadding.left, mPadding.top, mPadding.right,

@@ -18,7 +18,6 @@ package com.android.launcher3.secondarydisplay;
 import static android.view.MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE;
 import static android.view.View.MeasureSpec.EXACTLY;
 import static android.view.View.MeasureSpec.makeMeasureSpec;
-
 import static com.android.launcher3.popup.SystemShortcut.APP_INFO;
 
 import android.content.Context;
@@ -26,16 +25,16 @@ import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.GridView;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DeviceProfile;
-import com.android.launcher3.DropTarget;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.config.FeatureFlags;
+import com.android.launcher3.dragndrop.DragOnLongClickListener;
 import com.android.launcher3.dragndrop.DragOptions;
-import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.popup.PopupContainer;
 import com.android.launcher3.popup.PopupContainerWithArrow;
@@ -71,7 +70,7 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
         super.recreateControllers();
         TouchController statusBarController =
             ApiWrapper.INSTANCE.get(getContext())
-                .createStatusBarTouchController(mContainer, () -> true);
+                .createStatusBarTouchController(mContainer, this::canOpenStatusBar);
 
         if (statusBarController != null) {
             mControllers = new TouchController[]{
@@ -87,6 +86,20 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
         }
     }
 
+    private boolean canOpenStatusBar() {
+        if (mContainer.isOnlyAppDrawer()) {
+            // System decors are hidden in this mode, don't bring the shade back.
+            return false;
+        }
+        if (!mContainer.isAppDrawerShown()) {
+            return true;
+        }
+        // Only let swipes down open the shade once the apps list is scrolled to the top,
+        // otherwise they would never reach the list.
+        RecyclerView rv = mAppsView.getActiveRecyclerView();
+        return rv == null || !rv.canScrollVertically(-1);
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -98,8 +111,8 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
         mAppsView = findViewById(R.id.apps_view);
         // Setup workspace
         mWorkspace = findViewById(R.id.workspace_grid);
-        mPinnedAppsAdapter = new PinnedAppsAdapter(mContainer, mAppsView.getAppsStore(),
-                this::onIconLongClicked);
+        DragOnLongClickListener listener = this::onIconLongClicked;
+        mPinnedAppsAdapter = new PinnedAppsAdapter(mContainer, mAppsView.getAppsStore(), listener);
         mWorkspace.setAdapter(mPinnedAppsAdapter);
         mWorkspace.setNumColumns(mContainer.getDeviceProfile().inv.numColumns);
     }
@@ -135,7 +148,7 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
         int count = getChildCount();
         for (int i = 0; i < count; i++) {
             final View child = getChildAt(i);
-            if (child == mAppsView) {
+            if (child == mAppsView && !mContainer.isOnlyAppDrawer()) {
                 int horizontalPadding = (2 * grid.getWorkspaceProfile()
                         .getDesiredWorkspaceHorizontalMarginPx())
                         + grid.getWorkspaceProfile().getCellLayoutPaddingPx().left
@@ -241,7 +254,7 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
         return mPinnedAppsAdapter;
     }
 
-    boolean onIconLongClicked(View v) {
+    boolean onIconLongClicked(View v, DragOptions options) {
         if (!(v instanceof BubbleTextView)) {
             return false;
         }
@@ -261,7 +274,9 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
         List<SystemShortcut<?>> systemShortcuts = new ArrayList<>();
         systemShortcuts.add(APP_INFO.getShortcut(mContainer, item, v));
         // Hide redundant pin shortcut for app drawer icons if drag-n-drop is enabled.
-        if (!FeatureFlags.SECONDARY_DRAG_N_DROP_TO_PIN.get() || !mContainer.isAppDrawerShown()) {
+        if (!mContainer.isOnlyAppDrawer()
+                && (!FeatureFlags.SECONDARY_DRAG_N_DROP_TO_PIN.get()
+                        || !mContainer.isAppDrawerShown())) {
             systemShortcuts.add(mPinnedAppsAdapter.getSystemShortcut(item, v));
         }
         int deepShortcutCount = popupDataProvider.getShortcutCountForItem(item);
@@ -276,39 +291,16 @@ public class SecondaryDragLayer extends BaseDragLayer<SecondaryDisplayLauncher> 
                 systemShortcuts);
         container.requestFocus();
 
-        if (!FeatureFlags.SECONDARY_DRAG_N_DROP_TO_PIN.get() || !mContainer.isAppDrawerShown()) {
+        if (mContainer.isOnlyAppDrawer()
+                || !FeatureFlags.SECONDARY_DRAG_N_DROP_TO_PIN.get()
+                || !mContainer.isAppDrawerShown()) {
             return true;
         }
 
-        DragOptions options = new DragOptions();
         DeviceProfile grid = mContainer.getDeviceProfile();
         options.intrinsicIconScaleFactor = (float) grid.getAllAppsProfile().getIconSizePx()
                 / grid.getWorkspaceProfile().getIconSizePx();
         options.preDragCondition = container.createPreDragCondition();
-        if (options.preDragCondition == null) {
-            options.preDragCondition = new DragOptions.PreDragCondition() {
-                private DragView mDragView;
-
-                @Override
-                public boolean shouldStartDrag(double distanceDragged) {
-                    return mDragView != null && mDragView.isScaleAnimationFinished();
-                }
-
-                @Override
-                public void onPreDragStart(DropTarget.DragObject dragObject) {
-                    mDragView = dragObject.dragView;
-                    if (!shouldStartDrag(0)) {
-                        mDragView.setOnScaleAnimEndCallback(() ->
-                                mContainer.beginDragShared(v, mContainer.getAppsView(), options));
-                    }
-                }
-
-                @Override
-                public void onPreDragEnd(DropTarget.DragObject dragObject, boolean dragStarted) {
-                    mDragView = null;
-                }
-            };
-        }
         mContainer.beginDragShared(v, mContainer.getAppsView(), options);
         return true;
     }

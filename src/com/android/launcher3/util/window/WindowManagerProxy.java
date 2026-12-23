@@ -17,6 +17,8 @@ package com.android.launcher3.util.window;
 
 import static android.view.Display.DEFAULT_DISPLAY;
 
+import static com.android.launcher3.Flags.enableAutohiddenDesktopTaskbarInsetsFix;
+import static com.android.launcher3.Flags.enableScalabilityForDesktopExperience;
 import static com.android.launcher3.Utilities.dpToPx;
 import static com.android.launcher3.Utilities.dpiFromPx;
 import static com.android.launcher3.taskbar.TaskbarManagerImpl.isTaskbarEnabledBySetting;
@@ -31,8 +33,11 @@ import static com.android.launcher3.testing.shared.ResourceUtils.STATUS_BAR_HEIG
 import static com.android.launcher3.util.RotationUtils.deltaRotation;
 import static com.android.launcher3.util.RotationUtils.rotateRect;
 import static com.android.launcher3.util.RotationUtils.rotateSize;
+import static com.android.window.flags.Flags.enableDesktopTaskbarAutohideOnHomescreen;
+import static com.android.window.flags.Flags.enableDesktopTaskbarInFullscreenMode;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Insets;
@@ -145,8 +150,7 @@ public class WindowManagerProxy {
         normalizeWindowInsets(displayInfoContext,
                 showDesktopTaskbarForFreeformDisplay(displayInfoContext),
                 windowMetrics.getWindowInsets(), insets);
-        return new WindowBounds(windowMetrics.getBounds(), insets, info.rotation,
-                (int) (windowMetrics.getDensity() * 160));
+        return new WindowBounds(windowMetrics.getBounds(), insets, info.rotation);
     }
 
     /**
@@ -221,6 +225,19 @@ public class WindowManagerProxy {
             Insets oldTappableInsets = oldInsets.getInsets(WindowInsets.Type.tappableElement());
             Insets newTappableInsets = Insets.of(oldTappableInsets.left, oldTappableInsets.top,
                     oldTappableInsets.right, 0);
+            insetsBuilder.setInsets(WindowInsets.Type.tappableElement(), newTappableInsets);
+        }
+
+        // If taskbar is shown on home, reserve space for taskbar at the bottom, unless taskbar
+        // auto-hides on home (which is the case with enableDesktopTaskbarInFullscreenMode()
+        // feature). Default insets are set to match auto-hide state.
+        if (isLargeScreen && taskbarShownOnHome && enableAutohiddenDesktopTaskbarInsetsFix()
+                && !(enableDesktopTaskbarInFullscreenMode()
+                && enableDesktopTaskbarAutohideOnHomescreen())) {
+            Insets oldTappableInsets = oldInsets.getInsets(WindowInsets.Type.tappableElement());
+            Insets newTappableInsets = Insets.of(oldTappableInsets.left, oldTappableInsets.top,
+                    oldTappableInsets.right,
+                    context.getResources().getDimensionPixelSize(R.dimen.taskbar_size));
             insetsBuilder.setInsets(WindowInsets.Type.tappableElement(), newTappableInsets);
         }
 
@@ -314,7 +331,7 @@ public class WindowManagerProxy {
      */
     protected List<WindowBounds> estimateWindowBounds(Context context,
             final CachedDisplayInfo displayInfo) {
-        int densityDpi = displayInfo.densityDpi;
+        int densityDpi = context.getResources().getConfiguration().densityDpi;
         final int rotation = displayInfo.rotation;
 
         int minSize = Math.min(displayInfo.size.x, displayInfo.size.y);
@@ -400,7 +417,7 @@ public class WindowManagerProxy {
             } else {
                 insets.right = Math.max(insets.right, navbarWidth);
             }
-            result.add(new WindowBounds(bounds, insets, i, densityDpi));
+            result.add(new WindowBounds(bounds, insets, i));
         }
         return result;
     }
@@ -446,7 +463,6 @@ public class WindowManagerProxy {
     protected CachedDisplayInfo getDisplayInfo(WindowMetrics windowMetrics, int rotation) {
         Point size = new Point(windowMetrics.getBounds().right, windowMetrics.getBounds().bottom);
         return new CachedDisplayInfo(size, rotation,
-                (int) (windowMetrics.getDensity() * 160),
                 windowMetrics.getWindowInsets().getDisplayCutout());
     }
 
@@ -518,8 +534,7 @@ public class WindowManagerProxy {
      */
     public NavigationMode getNavigationMode(Context displayInfoContext) {
         // Always assume 3-button nav for external displays
-        int displayId = getDisplayId(displayInfoContext);
-        if (displayId != DEFAULT_DISPLAY) {
+        if (isExternalDisplay(displayInfoContext)) {
             return NavigationMode.THREE_BUTTONS;
         }
         // Otherwise get from Resource
@@ -544,5 +559,13 @@ public class WindowManagerProxy {
     public static Rect getSafeInsets(DisplayCutout cutout) {
         return new Rect(cutout.getSafeInsetLeft(), cutout.getSafeInsetTop(),
                 cutout.getSafeInsetRight(), cutout.getSafeInsetBottom());
+    }
+
+    /**
+     * Returns whether device is Desktop Form Factor
+     */
+    public boolean isDesktopFormFactor(Context context) {
+        return enableScalabilityForDesktopExperience()
+                && context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC);
     }
 }

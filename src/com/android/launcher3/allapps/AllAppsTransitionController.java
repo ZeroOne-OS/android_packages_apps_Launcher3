@@ -38,7 +38,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
 import android.util.FloatProperty;
 import android.util.Log;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
@@ -48,7 +47,6 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener;
-import com.android.launcher3.Flags;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.R;
@@ -333,12 +331,14 @@ public class AllAppsTransitionController
                 ? config.getInterpolator(ANIM_VERTICAL_PROGRESS, LINEAR)
                 : Motion.interpolator(mLauncher, 0.82f, 1.45f);
         anim.setInterpolator(verticalProgressInterpolator);
-        anim.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                setProgress(targetProgress);
-            }
-        });
+        if (!config.isUserControlled()) {
+            anim.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    setProgress(targetProgress);
+                }
+            });
+        }
         builder.add(anim);
 
         setAlphas(toState, config, builder);

@@ -28,9 +28,10 @@ import android.view.Surface
 import androidx.test.annotation.UiThreadTest
 import androidx.test.filters.SmallTest
 import com.android.launcher3.LauncherPrefs
-import com.android.launcher3.LauncherPrefs.Companion.TASKBAR_PINNING
+import com.android.launcher3.LauncherPrefs.Companion.TASKBAR_PINNING_IN_TOUCH_FIRST_MODE
 import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.display.DisplayController
+import com.android.launcher3.display.DisplayControllerImpl
 import com.android.launcher3.display.LauncherDisplayInfo
 import com.android.launcher3.display.LauncherDisplayInfo.Companion.CHANGE_DENSITY
 import com.android.launcher3.display.LauncherDisplayInfo.Companion.CHANGE_ROTATION
@@ -85,14 +86,10 @@ class DisplayControllerTest {
     private val density = densityDpi / DisplayMetrics.DENSITY_DEFAULT.toFloat()
     private val bounds =
         arrayOf(
-            WindowBounds(Rect(0, 0, width, height), Rect(0, inset, 0, 0), Surface.ROTATION_0,
-                densityDpi),
-            WindowBounds(Rect(0, 0, height, width), Rect(0, inset, 0, 0), Surface.ROTATION_90,
-                densityDpi),
-            WindowBounds(Rect(0, 0, width, height), Rect(0, inset, 0, 0), Surface.ROTATION_180,
-                densityDpi),
-            WindowBounds(Rect(0, 0, height, width), Rect(0, inset, 0, 0), Surface.ROTATION_270,
-                densityDpi),
+            WindowBounds(Rect(0, 0, width, height), Rect(0, inset, 0, 0), Surface.ROTATION_0),
+            WindowBounds(Rect(0, 0, height, width), Rect(0, inset, 0, 0), Surface.ROTATION_90),
+            WindowBounds(Rect(0, 0, width, height), Rect(0, inset, 0, 0), Surface.ROTATION_180),
+            WindowBounds(Rect(0, 0, height, width), Rect(0, inset, 0, 0), Surface.ROTATION_270),
         )
     private lateinit var configuration: Configuration
 
@@ -108,7 +105,7 @@ class DisplayControllerTest {
         context.initDaggerComponent(mutatedComponentBuilder())
         displayManager = context.spyService(DisplayManager::class.java)
 
-        whenever(launcherPrefs.get(TASKBAR_PINNING)).thenReturn(false)
+        whenever(launcherPrefs.get(TASKBAR_PINNING_IN_TOUCH_FIRST_MODE)).thenReturn(false)
 
         // Mock WindowManagerProxy
         val displayInfo = CachedDisplayInfo(Point(width, height), Surface.ROTATION_0)
@@ -180,6 +177,21 @@ class DisplayControllerTest {
         displayController.notifyConfigChange(DEFAULT_DISPLAY)
 
         verify(displayInfoChangeListener).invoke(eq(CHANGE_DENSITY))
+    }
+
+    @Test
+    fun onDisplayAdded_dispatchesDisplayIdToAddedDisplays() {
+        val addedDisplaysListener: (Int) -> Unit = mock()
+        displayController.addedDisplays.forEach(IMMEDIATE_EXECUTOR, addedDisplaysListener)
+
+        val newDisplayId = DEFAULT_DISPLAY + 1
+        val newDisplay: Display = mock()
+        whenever(newDisplay.displayId).thenReturn(newDisplayId)
+        whenever(displayManager.getDisplay(newDisplayId)).thenReturn(newDisplay)
+
+        (displayController as DisplayControllerImpl).onDisplayAdded(newDisplayId)
+
+        verify(addedDisplaysListener).invoke(eq(newDisplayId))
     }
 
     @Test
@@ -269,6 +281,9 @@ class DisplayControllerTest {
         // Mock display ID
         whenever(display.displayId).thenReturn(displayId)
 
+        // Mock the desktop identity via WindowManagerProxy
+        whenever(windowManagerProxy.isDesktopFormFactor(any())).thenReturn(isDesktopFormFactor)
+
         // Mock resources to reflect the desired size and density
         val density = densityDpi / DisplayMetrics.DENSITY_DEFAULT.toFloat()
         val testConfiguration =
@@ -292,7 +307,6 @@ class DisplayControllerTest {
         return LauncherDisplayInfo(
             context,
             windowManagerProxy,
-            isDesktopFormFactor,
             windowManagerProxy.estimateInternalDisplayBounds(context),
             DisplayMetrics.DENSITY_DEVICE_STABLE,
         )

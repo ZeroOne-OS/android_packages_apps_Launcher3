@@ -17,6 +17,7 @@ package com.android.launcher3.secondarydisplay;
 
 import static com.android.launcher3.LauncherModel.useModelRepositoryBinding;
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION;
+import static com.android.launcher3.deviceprofile.DeviceProfileBuilder.copyAllAppsProfile;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.WallpaperThemeManager.setWallpaperDependentTheme;
 
@@ -26,16 +27,22 @@ import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.app.WallpaperManager.OnColorsChangedListener;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.util.SparseArray;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.ViewAnimationUtils;
 import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.UiThread;
@@ -54,6 +61,7 @@ import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.deviceprofile.AllAppsProfile;
 import com.android.launcher3.dragndrop.DragController;
+import com.android.launcher3.dragndrop.DragOnLongClickListener;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.graphics.DragPreviewProvider;
@@ -67,11 +75,13 @@ import com.android.launcher3.model.data.PredictedContainerInfo;
 import com.android.launcher3.model.data.WorkspaceData;
 import com.android.launcher3.popup.PopupContainerWithArrow;
 import com.android.launcher3.touch.ItemClickHandler.ItemClickProxy;
+import com.android.launcher3.util.ApiWrapper;
 import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.BaseDragLayer;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.Set;
 
@@ -80,13 +90,20 @@ import java.util.Set;
  */
 public class SecondaryDisplayLauncher extends BaseActivity implements BgDataModel.Callbacks {
 
+    private static final SparseArray<WeakReference<SecondaryDisplayLauncher>> sInstances =
+            new SparseArray<>();
+
     private LauncherModel mModel;
     private SecondaryDragLayer mDragLayer;
     private SecondaryDragController mDragController;
     private ActivityAllAppsContainerView<SecondaryDisplayLauncher> mAppsView;
     private View mAppsButton;
+    private View mWorkspaceGrid;
+    private View mBottomSheetHandle;
+    private View mBottomSheetHandleArea;
 
     private boolean mAppDrawerShown = false;
+    private boolean mOnlyAppDrawer = false;
 
     private StringCache mStringCache;
     private SecondaryDisplayDelegate mSecondaryDisplayDelegate;
@@ -109,18 +126,47 @@ public class SecondaryDisplayLauncher extends BaseActivity implements BgDataMode
         mModel = LauncherAppState.getInstance(this).getModel();
         mDragController = new SecondaryDragController(this);
         mSecondaryDisplayDelegate = getActivityComponent().getSecondaryDisplayDelegate();
+        mOnlyAppDrawer = getResources().getBoolean(R.bool.config_secondaryLauncherOnlyAppDrawer)
+                && ApiWrapper.INSTANCE.get(this).isInternalDisplay(getDisplay());
 
-        mDeviceProfile = InvariantDeviceProfile.INSTANCE.get(this)
+        var dp = InvariantDeviceProfile.INSTANCE.get(this)
                 .createDeviceProfileForSecondaryDisplay(this);
-        // TODO(b/420948290) Remove this!
-        mDeviceProfile.setAllAppsProfile(AllAppsProfile
-                .Factory
-                .autoResizeAllAppsCells(mDeviceProfile.getAllAppsProfile()));
+        var allAppsProfile = AllAppsProfile.Factory.autoResizeAllAppsCells(dp.getAllAppsProfile());
+        if (mOnlyAppDrawer) {
+            // The apps view spans the whole display, don't center it like on large screens
+            Rect padding = new Rect(allAppsProfile.getPadding());
+            padding.left = padding.right = 0;
+            allAppsProfile = allAppsProfile.copy(allAppsProfile.getBorderSpacePx(),
+                    allAppsProfile.getCellHeightPx(), allAppsProfile.getIconSizePx(),
+                    allAppsProfile.getIconTextSizePx(), allAppsProfile.getIconDrawablePaddingPx(),
+                    allAppsProfile.getMaxAllAppsTextLineCount(), allAppsProfile.getCellWidthPx(),
+                    allAppsProfile.getOpenDuration(), allAppsProfile.getCloseDuration(),
+                    /* leftRightMargin= */ 0, padding,
+                    allAppsProfile.getShiftRange(), allAppsProfile.getNumShownAllAppsColumns(),
+                    allAppsProfile.getNumShownThumbnailColumns());
+        }
+        mDeviceProfile = copyAllAppsProfile(dp, allAppsProfile);
 
         setContentView(R.layout.secondary_launcher);
         mDragLayer = findViewById(R.id.drag_layer);
         mAppsView = findViewById(R.id.apps_view);
         mAppsButton = findViewById(R.id.all_apps_button);
+        mWorkspaceGrid = findViewById(R.id.workspace_grid);
+        mBottomSheetHandle = mAppsView.findViewById(R.id.bottom_sheet_handle);
+        mBottomSheetHandleArea = mAppsView.findViewById(R.id.bottom_sheet_handle_area);
+        sInstances.put(mDisplayId, new WeakReference<>(this));
+
+        if (mOnlyAppDrawer) {
+            hideSystemBars();
+            mWorkspaceGrid.setVisibility(View.GONE);
+            mAppsButton.setVisibility(View.GONE);
+            ((FrameLayout.LayoutParams) mAppsView.getLayoutParams()).gravity = Gravity.CENTER;
+            mAppsView.setBackgroundColor(Color.TRANSPARENT);
+            mAppsView.setVisibility(View.VISIBLE);
+            mBottomSheetHandle.setVisibility(View.GONE);
+            mBottomSheetHandleArea.setVisibility(View.GONE);
+        }
+
         if (mSecondaryDisplayDelegate.enableTaskbarConnectedDisplays()) {
             mAppsButton.setVisibility(View.INVISIBLE);
         }
@@ -150,7 +196,7 @@ public class SecondaryDisplayLauncher extends BaseActivity implements BgDataMode
                 mWallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
         );
 
-        mSecondaryDisplayDelegate.onCreate();
+        mSecondaryDisplayDelegate.onCreate(this);
     }
 
     /** Set the status bar icon colours depending on wallpaper hint. */
@@ -161,6 +207,23 @@ public class SecondaryDisplayLauncher extends BaseActivity implements BgDataMode
             Boolean setLightBars = (colorHints & WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0;
             WindowCompat.getInsetsController(window, window.getDecorView())
                     .setAppearanceLightStatusBars(setLightBars);
+        }
+    }
+
+    private void hideSystemBars() {
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller == null) {
+            return;
+        }
+        controller.setSystemBarsBehavior(
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsets.Type.systemBars());
+    }
+
+    private void showSystemBars() {
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            controller.show(WindowInsets.Type.systemBars());
         }
     }
 
@@ -219,16 +282,38 @@ public class SecondaryDisplayLauncher extends BaseActivity implements BgDataMode
         }
     }
 
+    /** Hides the launcher on the given display while recents is shown on top of it. */
+    @UiThread
+    public static void setHiddenByRecents(int displayId, boolean hidden) {
+        WeakReference<SecondaryDisplayLauncher> ref = sInstances.get(displayId);
+        SecondaryDisplayLauncher launcher = ref != null ? ref.get() : null;
+        if (launcher != null) {
+            launcher.mDragLayer.setAlpha(hidden ? 0f : 1f);
+            if (launcher.mOnlyAppDrawer) {
+                // Bars had to be revealed to get to recents, keep them visible there
+                if (hidden) {
+                    launcher.showSystemBars();
+                } else {
+                    launcher.hideSystemBars();
+                }
+            }
+        }
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        mSecondaryDisplayDelegate.onDestroy();
+        mSecondaryDisplayDelegate.onDestroy(this);
         mModel.removeCallbacks(this);
         mWallpaperManager.removeOnColorsChangedListener(mWallpaperColorsListener);
     }
 
     public boolean isAppDrawerShown() {
         return mAppDrawerShown;
+    }
+
+    public boolean isOnlyAppDrawer() {
+        return mOnlyAppDrawer;
     }
 
     @Override
@@ -345,8 +430,8 @@ public class SecondaryDisplayLauncher extends BaseActivity implements BgDataMode
     }
 
     @Override
-    public View.OnLongClickListener getAllAppsItemLongClickListener() {
-        return v -> mDragLayer.onIconLongClicked(v);
+    public DragOnLongClickListener getAllAppsItemLongClickListener() {
+        return (v, o) -> mDragLayer.onIconLongClicked(v, o);
     }
 
     private void onIconClicked(View v) {
@@ -436,14 +521,8 @@ public class SecondaryDisplayLauncher extends BaseActivity implements BgDataMode
             dragLayerY += dragRect.top;
         }
 
-        if (options.preDragCondition != null) {
-            int xOffSet = options.preDragCondition.getDragOffset().x;
-            int yOffSet = options.preDragCondition.getDragOffset().y;
-            if (xOffSet != 0 && yOffSet != 0) {
-                dragLayerX += xOffSet;
-                dragLayerY += yOffSet;
-            }
-        }
+        dragLayerX += (int) options.startDragOffset.x;
+        dragLayerY += (int) options.startDragOffset.y;
 
         if (contentView != null) {
             mDragController.startDrag(

@@ -45,6 +45,7 @@ import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.util.AppsListUtils;
 import com.android.launcher3.util.LabelComparator;
 import com.android.launcher3.views.ActivityContext;
@@ -251,10 +252,21 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
      */
     @Override
     public void onAppsUpdated() {
+        if (TestProtocol.sDebugTracing) {
+            Log.d(TestProtocol.TAG_PS_LOCK_FLAKY, "onAppsUpdated: ["
+                    + System.identityHashCode(this) + "] mAllAppsStore="
+                    + (mAllAppsStore != null) + ", animationRunning="
+                    + (mPrivateProviderManager != null
+                    && mPrivateProviderManager.getAnimationRunning()));
+        }
         // Don't update apps when the private profile animations are running, otherwise the motion
         // is canceled.
         if (mAllAppsStore == null || (mPrivateProviderManager != null &&
                 mPrivateProviderManager.getAnimationRunning())) {
+            if (TestProtocol.sDebugTracing) {
+                Log.d(TestProtocol.TAG_PS_LOCK_FLAKY, "onAppsUpdated: ["
+                        + System.identityHashCode(this) + "] returning early");
+            }
             return;
         }
         // Clear the package info cache to ensure fresh ApplicationInfo for new/updated apps
@@ -304,6 +316,12 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
 
         appSteam.forEachOrdered(mApps::add);
         privateAppStream.forEachOrdered(mPrivateApps::add);
+        if (TestProtocol.sDebugTracing) {
+            Log.d(TestProtocol.TAG_PS_LOCK_FLAKY, "onAppsUpdated: ["
+                    + System.identityHashCode(this) + "] mApps size="
+                    + mApps.size() + ", mPrivateApps size=" + mPrivateApps.size()
+                    + ", searchResultsEmpty=" + mSearchResults.isEmpty());
+        }
         // Recompose the set of adapter items from the current set of apps
         if (mSearchResults.isEmpty()) {
             updateAdapterItems();
@@ -412,6 +430,13 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
     }
 
     int addPrivateSpaceItems(int position) {
+        if (TestProtocol.sDebugTracing) {
+            Log.d(TestProtocol.TAG_PS_LOCK_FLAKY, "addPrivateSpaceItems: manager="
+                    + (mPrivateProviderManager != null) + ", isHidden="
+                    + (mPrivateProviderManager != null
+                    && mPrivateProviderManager.isPrivateSpaceHidden())
+                    + ", mPrivateApps size=" + mPrivateApps.size());
+        }
         if (mPrivateProviderManager != null
                 && !mPrivateProviderManager.isPrivateSpaceHidden()
                 && !mPrivateApps.isEmpty()) {
@@ -421,6 +446,10 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
             mFastScrollerSections.add(new FastScrollSectionInfo(
                     mPrivateProfileAppScrollerBadge, position));
             int privateSpaceState = mPrivateProviderManager.getCurrentState();
+            if (TestProtocol.sDebugTracing) {
+                Log.d(TestProtocol.TAG_PS_LOCK_FLAKY,
+                        "addPrivateSpaceItems: privateSpaceState=" + privateSpaceState);
+            }
             switch (privateSpaceState) {
                 case PrivateProfileManager.STATE_DISABLED:
                 case PrivateProfileManager.STATE_TRANSITION:
@@ -435,6 +464,9 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
     }
 
     private int addPrivateSpaceApps(int position) {
+        if (TestProtocol.sDebugTracing) {
+            Log.d(TestProtocol.TAG_PS_LOCK_FLAKY, "addPrivateSpaceApps: position=" + position);
+        }
         // Add Install Apps Button first.
         if (!enableMovingContentIntoPrivateSpace()) {
             mPrivateProviderManager.addPrivateSpaceInstallAppButton(mAdapterItems);

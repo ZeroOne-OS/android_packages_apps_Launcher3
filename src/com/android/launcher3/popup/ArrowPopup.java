@@ -19,6 +19,7 @@ package com.android.launcher3.popup;
 import static com.android.app.animation.Interpolators.EMPHASIZED_ACCELERATE;
 import static com.android.app.animation.Interpolators.EMPHASIZED_DECELERATE;
 import static com.android.app.animation.Interpolators.LINEAR;
+import static com.android.launcher3.Flags.enableBlurForComposeMenus;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -58,6 +59,7 @@ import com.android.launcher3.anim.Motion;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.shortcuts.DeepShortcutView;
 import com.android.launcher3.util.BlurBackgroundHelper;
+import com.android.launcher3.util.DefaultsValueProvider;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
@@ -82,6 +84,8 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
     protected int mCloseFadeDuration = 50;
     protected int mCloseChildFadeStartDelay = 0;
     protected int mCloseChildFadeDuration = 140;
+
+    private boolean mEnablePopupAnimation = true;
 
     @VisibleForTesting public static final int OPEN_DURATION_U = 200;
     private static final int OPEN_FADE_START_DELAY_U = 0;
@@ -184,6 +188,8 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         } else {
             mColors = new int[]{getContext().getColor(R.color.materialColorSurfaceContainerHigh)};
         }
+
+        mEnablePopupAnimation = DefaultsValueProvider.get(context).getAnimatePopupMenu();
     }
 
     public ArrowPopup(Context context, AttributeSet attrs) {
@@ -198,6 +204,9 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
     protected void handleClose(boolean animate) {
         if (animate) {
             animateClose();
+            if (!mEnablePopupAnimation && mOpenCloseAnimator != null) {
+                mOpenCloseAnimator.end();
+            }
         } else {
             closeComplete();
         }
@@ -363,7 +372,11 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         if (shouldAddArrow()) {
             addArrow();
         }
+
         animateOpen();
+        if (!mEnablePopupAnimation && mOpenCloseAnimator != null) {
+            mOpenCloseAnimator.end();
+        }
     }
 
     protected void setupForDisplay() {
@@ -388,7 +401,9 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
     }
 
     protected void addArrow() {
-        getPopupContainer().addView(mArrow);
+        if (mArrow.getParent() == null) {
+            getPopupContainer().addView(mArrow);
+        }
         mArrow.setX(getX() + getArrowLeft());
 
         if (Gravity.isVertical(mGravity)) {
@@ -410,7 +425,11 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
                     mOutlineRadius, getMeasuredWidth(), getMeasuredHeight(),
                     mArrowOffsetHorizontal, -mArrowOffsetVertical,
                     !mIsAboveIcon, mIsLeftAligned,
-                    mArrowColor));
+                    mActivityContext.getActivityComponent().getBlurBackgroundHelper()
+                            .isBlurEnabled() && enableBlurForComposeMenus()
+                            ? BlurBackgroundHelper.Companion.getBlurPanelColorWithSE0(
+                            mActivityContext.asContext(), true)
+                            : mArrowColor));
             float elevation = mBlurBackgroundHelper.isPopupBlurEnabled() ? 0f : mElevation;
             setElevation(elevation);
             mArrow.setElevation(elevation);
@@ -422,6 +441,20 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
      */
     protected boolean shouldAddArrow() {
         return !mBlurBackgroundHelper.isPopupBlurEnabled();
+    }
+
+    /** Position {@link ArrowPopup} with max height. */
+    public void positionAndShow(@Px int maxHeightPx) {
+        orientAboutObject(maxHeightPx);
+        assignMarginsAndBackgrounds(this);
+        if (shouldAddArrow()) {
+            addArrow();
+        }
+
+        animateOpen();
+        if (!mEnablePopupAnimation && mOpenCloseAnimator != null) {
+            mOpenCloseAnimator.end();
+        }
     }
 
     /**

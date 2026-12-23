@@ -17,6 +17,8 @@
 package com.android.launcher3.deviceprofile
 
 import android.graphics.Rect
+import android.view.Surface
+import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.display.LauncherDisplayInfo
 import com.android.launcher3.util.WindowBounds
 import com.android.wm.shell.Flags
@@ -49,8 +51,8 @@ data class DeviceProperties(
     val insets: Rect,
     val deviceConfiguration: DeviceConfiguration,
     val taskbarConfiguration: TaskbarConfiguration,
-    val densityDpi: Int,
-    val isDefaultLandscape: Boolean
+    val isDefaultLandscape: Boolean,
+    val cutout: Rect = Rect(),
 ) {
 
     /**
@@ -61,7 +63,22 @@ data class DeviceProperties(
         get() = isPhone
 
     fun createWindowBounds() =
-        WindowBounds(widthPx, heightPx, availableWidthPx, availableHeightPx, rotationHint, densityDpi)
+        WindowBounds(widthPx, heightPx, availableWidthPx, availableHeightPx, rotationHint)
+
+    /**
+     * When `true`, the device is in landscape mode and the hotseat is on the right column. When
+     * `false`, either device is in portrait mode or the device is in landscape mode and the hotseat
+     * is on the bottom row.
+     */
+    val isVerticalBarLayout: Boolean
+        get() = isLandscape && deviceConfiguration.transposeLayoutWithOrientation
+
+    /** Gets the number of panels within the workspace. */
+    val panelCount: Int
+        get() = if (isTwoPanels) 2 else 1
+
+    fun isSeascape(inv: InvariantDeviceProfile): Boolean =
+        rotationHint == Surface.ROTATION_270 && (isVerticalBarLayout || inv.isFixedLandscape)
 
     companion object Factory {
         // b/419264328 adding here all the improvements/cleanup for this class
@@ -70,9 +87,27 @@ data class DeviceProperties(
             windowBounds: WindowBounds,
             deviceConfiguration: DeviceConfiguration,
             isTaskbarDrawnInProcess: Boolean,
-            isTaskbarEnabled: Boolean
+            isTaskbarEnabled: Boolean = false,
+        ): DeviceProperties =
+            createDeviceProperties(
+                isLargeScreen = info.isLargeScreen(windowBounds),
+                isDefaultLandscape = info.isDefaultLandscape,
+                cutout = info.cutout,
+                windowBounds = windowBounds,
+                deviceConfiguration = deviceConfiguration,
+                isTaskbarDrawnInProcess = isTaskbarDrawnInProcess,
+                isTaskbarEnabled = isTaskbarEnabled,
+            )
+
+        fun createDeviceProperties(
+            isLargeScreen: Boolean,
+            isDefaultLandscape: Boolean,
+            windowBounds: WindowBounds,
+            deviceConfiguration: DeviceConfiguration,
+            isTaskbarDrawnInProcess: Boolean,
+            cutout: Rect = Rect(),
+            isTaskbarEnabled: Boolean = false,
         ): DeviceProperties {
-            val isLargeScreen = info.isLargeScreen(windowBounds)
             val windowX = windowBounds.bounds.left
             val windowY = windowBounds.bounds.top
             val rotationHint = windowBounds.rotationHint
@@ -81,8 +116,7 @@ data class DeviceProperties(
             val availableWidthPx = windowBounds.availableSize.x
             val availableHeightPx = windowBounds.availableSize.y
             val taskbarOrBubbleBarOnPhones =
-                isTaskbarEnabled ||
-                    (Flags.enableBubbleBar() && Flags.enableBubbleBarOnPhones())
+                isTaskbarEnabled || Flags.enableBubbleBarOnPhones()
             return DeviceProperties(
                 windowX = windowX,
                 windowY = windowY,
@@ -105,8 +139,8 @@ data class DeviceProperties(
                                 (taskbarOrBubbleBarOnPhones &&
                                     deviceConfiguration.isGestureMode)) && isTaskbarDrawnInProcess
                     ),
-                densityDpi = windowBounds.densityDpi,
-                isDefaultLandscape = info.isDefaultLandscape,
+                isDefaultLandscape = isDefaultLandscape,
+                cutout = cutout,
             )
         }
     }

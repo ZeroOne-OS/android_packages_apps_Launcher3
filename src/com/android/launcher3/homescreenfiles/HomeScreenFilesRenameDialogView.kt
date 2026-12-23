@@ -16,6 +16,7 @@
 
 package com.android.launcher3.homescreenfiles
 
+import android.content.res.Resources
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +48,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.launcher3.R
 import com.android.launcher3.views.DialogScope
+import com.android.launcher3.views.DialogTheme
 
 // TODO(b/493665827): Add test coverage.
 /**
@@ -52,8 +57,21 @@ import com.android.launcher3.views.DialogScope
  */
 @Composable
 fun DialogScope.HomeScreenFilesRenameDialogView(viewModel: HomeScreenFilesRenameDialogViewModel) {
+    val view = LocalView.current
     val textFieldFocusRequester = remember { FocusRequester() }
     val textFieldValue by viewModel.name.collectAsStateWithLifecycle()
+
+    // TODO(b/489772913): Add additional user input validation.
+    val textFieldSupportingTextResId =
+        remember(textFieldValue.text) {
+            when {
+                viewModel.resetAction == null &&
+                    viewModel.maxLength == null &&
+                    textFieldValue.text.trimStart().startsWith(".") ->
+                    R.string.home_screen_files_rename_dialog_warning_hidden_file
+                else -> Resources.ID_NULL
+            }
+        }
 
     // Apply focus selection early to prevent flicker when the text field receives initial focus.
     LaunchedEffect(Unit) {
@@ -84,15 +102,21 @@ fun DialogScope.HomeScreenFilesRenameDialogView(viewModel: HomeScreenFilesRename
                 KeyboardActions(
                     onDone = {
                         if (viewModel.onPositiveButtonClick?.invoke(viewModel) == true) {
-                            dismiss(animate = true)
+                            view.post(::dismiss)
                         }
                     }
                 ),
             keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
             singleLine = true,
+            supportingText = {
+                if (textFieldSupportingTextResId != Resources.ID_NULL) {
+                    Text(stringResource(textFieldSupportingTextResId))
+                }
+            },
+            textStyle = DialogTheme.typography.bodyLarge,
             trailingIcon = {
                 IconButton(
-                    modifier = Modifier.testTag(CLEAR_BUTTON_TAG),
+                    modifier = Modifier.testTag(CLEAR_BUTTON_TAG).pointerHoverIcon(PointerIcon.Default),
                     onClick = {
                         viewModel.name.value = TextFieldValue()
                         textFieldFocusRequester.requestFocus()
@@ -111,7 +135,7 @@ fun DialogScope.HomeScreenFilesRenameDialogView(viewModel: HomeScreenFilesRename
                 modifier = Modifier.testTag(RESET_BUTTON_TAG),
                 onClick = {
                     reset()
-                    dismiss(animate = true)
+                    view.post(::dismiss)
                 },
             ) {
                 Text(stringResource(R.string.rename_app_reset))

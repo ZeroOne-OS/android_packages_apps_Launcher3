@@ -17,6 +17,7 @@ package com.android.quickstep.views;
 
 import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 
+import static com.android.launcher3.Flags.enableRecentsViewResetStateHandling;
 import static com.android.launcher3.LauncherState.CLEAR_ALL_BUTTON;
 import static com.android.launcher3.LauncherState.OVERVIEW;
 import static com.android.launcher3.LauncherState.OVERVIEW_MODAL_TASK;
@@ -28,8 +29,8 @@ import android.content.Context;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
-import android.view.ViewGroup;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.launcher3.Launcher;
@@ -46,10 +47,11 @@ import com.android.launcher3.util.PendingSplitSelectInfo;
 import com.android.launcher3.util.SplitConfigurationOptions;
 import com.android.launcher3.util.SplitConfigurationOptions.SplitSelectSource;
 import com.android.quickstep.GestureState;
+import com.android.quickstep.RecentsAnimationController;
+import com.android.quickstep.RecentsAnimationTargets;
 import com.android.quickstep.SystemUiProxy;
 import com.android.quickstep.split.SplitSelectStateController;
 import com.android.quickstep.util.SurfaceTransactionApplier;
-import com.android.wm.shell.shared.GroupedTaskInfo;
 import com.android.wm.shell.shared.desktopmode.DesktopModeTransitionSource;
 
 import kotlin.Unit;
@@ -84,10 +86,13 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
             SplitSelectStateController splitPlaceholderView,
             @Nullable DesktopRecentsTransitionController desktopRecentsTransitionController,
             SurfaceTransactionApplier surfaceTransactionApplier,
-            @Nullable ViewGroup emptyRecentsMessageView,
+            @NonNull EmptyRecentsMessageView emptyRecentsMessageView,
             MemInfoView memInfoView) {
-        super.init(actionsView, splitPlaceholderView, desktopRecentsTransitionController,
-                surfaceTransactionApplier, emptyRecentsMessageView, memInfoView);
+        super.init(actionsView,
+                splitPlaceholderView,
+                desktopRecentsTransitionController,
+                surfaceTransactionApplier,
+                emptyRecentsMessageView, memInfoView);
         setContentAlpha(0);
     }
 
@@ -104,7 +109,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
     @Override
     protected Unit onTaskLaunchAnimationEnd(boolean success) {
         if (success) {
-            getStateManager().moveToRestState();
+            getStateManager().moveToRestState(/* isAnimated= */ false);
         } else {
             LauncherState state = getStateManager().getState();
             mContainer.getAllAppsController().setState(state);
@@ -143,6 +148,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
 
     @Override
     public void onStateTransitionStart(LauncherState toState) {
+        mUtils.onStateTransitionStart(toState);
         setOverviewStateEnabled(toState.isRecentsViewVisible);
 
         if (toState.displayOverviewTasksAsGrid(mContainer.getDeviceProfile())) {
@@ -178,7 +184,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
         if (finalState.isRecentsViewVisible) {
             // The orientation can change while the transition runs
             syncClearAllButton();
-        } else {
+        } else if (!enableRecentsViewResetStateHandling()) {
             // Clean-up logic that occurs when recents is no longer in use/visible.
             reset();
         }
@@ -189,7 +195,7 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
             setOverviewSelectEnabled(false);
         }
 
-        if (finalState.isRecentsViewVisible && finalState != OVERVIEW_MODAL_TASK) {
+        if (finalState.isTaskBorderEnabled()) {
             setTaskBorderEnabled(true);
         }
     }
@@ -278,16 +284,14 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
 
     @Override
     public boolean canLaunchFullscreenTask() {
-        return !mSplitSelectStateController.isSplitSelectActive();
+        SplitSelectStateController splitSelectStateController = getSplitSelectStateController();
+        return splitSelectStateController == null
+                || !splitSelectStateController.isSplitSelectActive();
     }
 
     @Override
-    public void onGestureAnimationStart(GroupedTaskInfo groupedTaskInfo) {
-        super.onGestureAnimationStart(groupedTaskInfo);
-    }
-
-    @Override
-    public void onGestureAnimationEnd() {
+    public void onGestureAnimationEnd(RecentsAnimationController recentsAnimationController,
+            RecentsAnimationTargets recentsAnimationTargets, boolean isSyntheticTransition) {
         final DesktopVisibilityController desktopVisibilityController =
                 DesktopVisibilityController.INSTANCE.get(mContainer);
         boolean showDesktopApps = false;
@@ -299,7 +303,8 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
             // After super class has handled clean up, show desktop apps on top again
             showDesktopApps = true;
         }
-        super.onGestureAnimationEnd();
+        super.onGestureAnimationEnd(recentsAnimationController, recentsAnimationTargets,
+                isSyntheticTransition);
         if (showDesktopApps) {
             SystemUiProxy.INSTANCE.get(mContainer).showDesktopApps(mContainer.getDisplayId(),
                     /* transition */ null, /* taskIdToReorderToFront */ null,

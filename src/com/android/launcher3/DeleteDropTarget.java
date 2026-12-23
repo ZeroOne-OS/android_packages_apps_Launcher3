@@ -33,7 +33,6 @@ import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtilsKt;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.data.ItemInfo;
-import com.android.launcher3.util.Preconditions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,28 +71,13 @@ public class DeleteDropTarget extends ButtonDropTarget {
         setControlTypeBasedOnDragSource(dragObject.dragInfo);
     }
 
-    /**
-     * @return true for items that should have a "Remove" action in accessibility.
-     */
-    private boolean supportsAccessibilityDrop(ItemInfo info, View view) {
-        return UtilitiesKt.isPersistedModelItem(info);
-    }
-
     @Override
     public int getSupportedAccessibilityAction(ItemInfo info, View view) {
-        if (supportsAccessibilityDrop(info, view)) {
-            return getAccessibilityAction();
+        if (UtilitiesKt.isPersistedModelItem(info)) {
+            return LauncherAccessibilityDelegate.REMOVE;
         }
         return LauncherAccessibilityDelegate.INVALID;
     }
-
-    @Override
-    public int getAccessibilityAction() {
-        return LauncherAccessibilityDelegate.REMOVE;
-    }
-
-    @Override
-    protected void setupItemInfo(ItemInfo info) {}
 
     @Override
     protected boolean supportsDrop(ItemInfo info) {
@@ -153,7 +137,8 @@ public class DeleteDropTarget extends ButtonDropTarget {
                     d.stackedItemsConsumed = true;
                 }
             }
-            mDropTargetHandler.prepareToUndoDelete(d.dragInfo);
+            mLauncher.getActivityComponent().getItemDeleteHandler()
+                    .prepareToUndoDelete(d.dragInfo);
         }
         super.onDrop(d, options);
         mStatsLogManager.logger().withInstanceId(d.logInstanceId)
@@ -170,7 +155,8 @@ public class DeleteDropTarget extends ButtonDropTarget {
                 mStatsLogManager.logger().withItemInfo(item).log(
                         LAUNCHER_HOME_SCREEN_FILES_DELETE_VIA_DRAG_AND_DROP);
             }
-            mDropTargetHandler.onDeleteComplete(item, /* view */ null, stackedToRemove);
+            mLauncher.getActivityComponent().getItemDeleteHandler().completeDelete(
+                    item, "Item deleted via dropTarget", stackedToRemove);
         } else if (mText == getResources().getText(R.string.remove_drop_target_label)) {
             Log.wtf("b/379606516", "If the drop target text is 'remove', then"
                     + " users should always be able to delete the item from launcher's db."
@@ -183,13 +169,13 @@ public class DeleteDropTarget extends ButtonDropTarget {
      */
     @Override
     public void onAccessibilityDrop(View view, ItemInfo item, int action) {
-        Preconditions.assertTrue(action == getAccessibilityAction());
         // Remove the item from launcher and the db, we can ignore the containerInfo in this call
         // because we already remove the drag view from the folder (if the drag originated from
         // a folder) in Folder.beginDrag()
         if (canRemove(item)) {
-            mDropTargetHandler.prepareToUndoDelete(item);
-            mDropTargetHandler.onDeleteComplete(item, view);
+            var deleteHandler =  mLauncher.getActivityComponent().getItemDeleteHandler();
+            deleteHandler.prepareToUndoDelete(item);
+            deleteHandler.completeDelete(item, "removed by accessibility drop");
         }
     }
 }

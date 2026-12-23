@@ -17,7 +17,6 @@ package com.android.launcher3.util;
 
 import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.NORMAL;
-import static com.android.launcher3.LauncherState.OVERVIEW;
 import static com.android.launcher3.accessibility.LauncherAccessibilityDelegate.getSupportedActions;
 
 import android.util.Log;
@@ -25,10 +24,10 @@ import android.view.KeyEvent;
 import android.view.KeyboardShortcutGroup;
 import android.view.KeyboardShortcutInfo;
 import android.view.Menu;
+import android.view.View;
 
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.Launcher;
-import com.android.launcher3.LauncherState;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.accessibility.BaseAccessibilityDelegate;
@@ -111,6 +110,20 @@ public class KeyboardShortcutsDelegate {
      * @see android.view.KeyEvent
      */
     public Boolean onKeyDown(int keyCode, KeyEvent event) {
+        // L1/R1 scrolling
+        if (mLauncher.isInState(NORMAL) && AbstractFloatingView.getTopOpenView(mLauncher) == null) {
+            boolean isL1 = keyCode == KeyEvent.KEYCODE_BUTTON_L1;
+            boolean isR1 = keyCode == KeyEvent.KEYCODE_BUTTON_R1;
+
+            if ((isL1 && mLauncher.getWorkspace().scrollLeft())
+                    || (isR1 && mLauncher.getWorkspace().scrollRight())) {
+                int direction = isL1 ? View.FOCUS_LEFT : View.FOCUS_RIGHT;
+                mLauncher.getWorkspace().setOnPageTransitionEndCallback(() ->
+                        mLauncher.getWorkspace().getPageAt(mLauncher.getWorkspace().getNextPage())
+                                .requestFocus(direction));
+                return true;
+            }
+        }
         // Ignore escape if pressed in conjunction with any modifier keys.
         if (keyCode == KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
             AbstractFloatingView topView = AbstractFloatingView.getTopOpenView(mLauncher);
@@ -122,14 +135,9 @@ public class KeyboardShortcutsDelegate {
                 // Close all apps if there are no open floating views.
                 mLauncher.getStateManager().goToState(NORMAL, true);
                 return true;
-            } else if (mLauncher.isInState(LauncherState.OVERVIEW)
-                    || mLauncher.isInState(LauncherState.OVERVIEW_SPLIT_SELECT)) {
-                // Close Overview and return to home.
-                mLauncher.getStateManager().goToState(NORMAL, true);
-                return true;
-            } else if (mLauncher.isInState(LauncherState.OVERVIEW_MODAL_TASK)) {
-                // Return to the previous state (Overview) when the modal task is open.
-                mLauncher.getStateManager().goToState(OVERVIEW, true);
+            } else if (mLauncher.getStateManager().getState().isInOverview()) {
+                // Treat escape in any Overview state the same as a back press.
+                mLauncher.onBackPressed();
                 return true;
             }
         }

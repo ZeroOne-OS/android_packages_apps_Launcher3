@@ -21,7 +21,6 @@ import static android.view.RemoteAnimationTarget.MODE_CLOSING;
 import static android.view.RemoteAnimationTarget.MODE_OPENING;
 
 import static com.android.app.animation.Interpolators.FINAL_FRAME;
-import static com.android.launcher3.Flags.blurOnMoreSurfaces;
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE;
 import static com.android.launcher3.LauncherConstants.SavedInstanceKeys.RUNTIME_STATE_RECREATE_TO_UPDATE_THEME;
 import static com.android.launcher3.QuickstepTransitionManager.RECENTS_LAUNCH_DURATION;
@@ -34,7 +33,6 @@ import static com.android.launcher3.testing.shared.TestProtocol.OVERVIEW_STATE_O
 import static com.android.launcher3.util.WallpaperThemeManager.setWallpaperDependentTheme;
 import static com.android.quickstep.OverviewComponentObserver.startHomeIntentSafely;
 import static com.android.quickstep.TaskUtils.taskIsATargetWithMode;
-import static com.android.quickstep.TaskViewUtils.createRecentsWindowAnimator;
 import static com.android.quickstep.fallback.RecentsState.BACKGROUND_APP;
 
 import android.animation.Animator;
@@ -52,7 +50,6 @@ import android.view.RemoteAnimationAdapter;
 import android.view.RemoteAnimationTarget;
 import android.view.SurfaceControl.Transaction;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.window.RemoteTransition;
 import android.window.SplashScreen;
@@ -97,17 +94,20 @@ import com.android.quickstep.fallback.FallbackActivityRecentsView;
 import com.android.quickstep.fallback.FallbackRecentsStateController;
 import com.android.quickstep.fallback.RecentsDragLayer;
 import com.android.quickstep.fallback.RecentsState;
+import com.android.quickstep.split.SplitFromRunningTaskController;
 import com.android.quickstep.split.SplitScreenAppResolver;
 import com.android.quickstep.split.SplitSelectStateController;
 import com.android.quickstep.sysuiconnection.SysUIConnectionTracker;
 import com.android.quickstep.util.RecentsAtomicAnimationFactory;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.TraceStateLoggerHelper;
+import com.android.quickstep.views.EmptyRecentsMessageView;
 import com.android.quickstep.views.MemInfoView;
 import com.android.quickstep.views.OverviewActionsView;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
 import com.android.quickstep.views.TaskView;
+import com.android.wm.shell.Flags;
 import com.android.wm.shell.shared.desktopmode.DesktopModeStatus;
 
 import java.io.FileDescriptor;
@@ -163,13 +163,28 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
     private void setupViews() {
         setupBlurState();
         SystemUiProxy systemUiProxy = SystemUiProxy.INSTANCE.get(this);
+        TaskViewUtils taskViewUtils = TaskViewUtils.INSTANCE.get(this);
         // SplitSelectStateController needs to be created before setContentView()
-        mSplitSelectStateController =
-                new SplitSelectStateController(this, getStateManager(),
-                        mDepthController, getStatsLogManager(),
-                        systemUiProxy, RecentsModel.INSTANCE.get(this),
-                        null /*activityBackCallback*/, new SplitScreenUiState(),
-                        new SplitScreenAppResolver(this));
+        if (Flags.consolidateSplitKeyboardShortcutControllers()) {
+            SplitFromRunningTaskController splitFromRunningTaskController =
+                    getActivityComponent().createSplitFromRunningTaskController();
+            mSplitSelectStateController =
+                    new SplitSelectStateController(this, getStateManager(),
+                            mDepthController, getStatsLogManager(),
+                            systemUiProxy, RecentsModel.INSTANCE.get(this),
+                            null /*activityBackCallback*/, new SplitScreenUiState(),
+                            new SplitScreenAppResolver(this), splitFromRunningTaskController,
+                            taskViewUtils);
+            splitFromRunningTaskController.init(mSplitSelectStateController);
+        } else {
+            mSplitSelectStateController =
+                    new SplitSelectStateController(this, getStateManager(),
+                            mDepthController, getStatsLogManager(),
+                            systemUiProxy, RecentsModel.INSTANCE.get(this),
+                            null /*activityBackCallback*/, new SplitScreenUiState(),
+                            new SplitScreenAppResolver(this), null,
+                            taskViewUtils);
+        }
         // Setup root and child views
         inflateRootView(R.layout.fallback_recents_activity);
         LauncherRootView rootView = getRootView();
@@ -179,13 +194,14 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         recentsViewStub.setLayoutResource(R.layout.fallback_activity_recents_view);
         mFallbackRecentsView = (FallbackActivityRecentsView) recentsViewStub.inflate();
         mActionsView = rootView.findViewById(R.id.overview_actions_view);
-        ViewGroup emptyRecentsMessageView = rootView.findViewById(R.id.empty_recents_message_view);
+        EmptyRecentsMessageView emptyRecentsMessageView =
+                rootView.findViewById(R.id.empty_recents_message_view);
         mMemInfoView = rootView.findViewById(R.id.meminfo);
 
         if (DesktopModeStatus.canEnterDesktopMode(this)) {
             mDesktopRecentsTransitionController = new DesktopRecentsTransitionController(
                     getStateManager(), systemUiProxy, getIApplicationThread(),
-                    mDepthController
+                    mDepthController, taskViewUtils
             );
         }
         SurfaceTransactionApplier surfaceTransactionApplier =
@@ -218,10 +234,6 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         mDepthController = new DepthController<>(this, blurState);
         getTheme().applyStyle(blurEnabled ? R.style.OverviewBlurStyle
                 : R.style.OverviewBlurFallbackStyle, true);
-        if (blurOnMoreSurfaces()) {
-            getTheme().applyStyle(blurEnabled ? R.style.FolderBlurStyle
-                    : R.style.FolderBlurFallbackStyle, true);
-        }
     }
 
     public DepthController<RecentsState, RecentsActivity> getDepthController() {
@@ -268,7 +280,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
 
         // In case we are reusing IDP, create a copy so that we don't conflict with Launcher
         // activity.
-        return dp.copy();
+        return dp.deepCopy();
     }
 
     @Override
@@ -398,7 +410,8 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         AnimatorSet target = new AnimatorSet();
         boolean activityClosing = taskIsATargetWithMode(appTargets, getTaskId(), MODE_CLOSING);
         PendingAnimation pa = new PendingAnimation(RECENTS_LAUNCH_DURATION);
-        createRecentsWindowAnimator(recentsView, taskView, !activityClosing, appTargets,
+        TaskViewUtils.INSTANCE.get(this).createRecentsWindowAnimator(
+                recentsView, taskView, !activityClosing, appTargets,
                 wallpaperTargets, nonAppTargets, mDepthController,
                 /* transitionInfo= */ null, /* appearedTaskId= */ INVALID_TASK_ID, pa);
         target.play(pa.buildAnim());
@@ -406,8 +419,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         // Found a visible recents task that matches the opening app, lets launch the app from there
         if (activityClosing) {
             Animator adjacentAnimation = mFallbackRecentsView
-                    .createAdjacentPageAnimForTaskLaunch(taskView);
-            adjacentAnimation.setInterpolator(Interpolators.TOUCH_RESPONSE);
+                    .createAdjacentPageAnimForTaskLaunch(taskView, Interpolators.TOUCH_RESPONSE);
             adjacentAnimation.setDuration(RECENTS_LAUNCH_DURATION);
             adjacentAnimation.addListener(resetStateListener());
             target.play(adjacentAnimation);
@@ -552,7 +564,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         }
 
         if (mIsInRecentsViewVisibleState && !state.isRecentsViewVisible() && !isFinishing()
-                && !mFallbackRecentsView.isGestureActive()) {
+                && !mFallbackRecentsView.isGestureAnimationOngoing()) {
             Log.d(TAG, "onStateSetEnd - moveTaskToBack as Recents should no longer be visible");
             moveTaskToBack(/*nonRoot=*/true);
         }
@@ -578,16 +590,6 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
     }
 
     @Override
-    public void onEnterAnimationComplete() {
-        super.onEnterAnimationComplete();
-        // After the transition to home, enable the high-res thumbnail loader if it wasn't enabled
-        // as a part of quickstep, so that high-res thumbnails can load the next time we enter
-        // overview
-        RecentsModel.INSTANCE.get(this).getThumbnailCache()
-                .getHighResLoadingState().setVisible(true);
-    }
-
-    @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         RecentsModel.INSTANCE.get(this).onTrimMemory(level);
@@ -604,6 +606,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         mActivityLaunchAnimationRunner = null;
         mSplitSelectStateController.onDestroy();
         InvariantDeviceProfile.INSTANCE.get(this).removeOnChangeListener(this);
+        setTaskbarInteractor(null);
     }
 
     @Override

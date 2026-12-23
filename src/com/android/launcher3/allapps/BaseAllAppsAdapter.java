@@ -41,6 +41,8 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.BubbleTextView;
+import com.android.launcher3.Flags;
+import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.search.SearchAdapterProvider;
@@ -48,6 +50,8 @@ import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.popup.PopupContainerWithArrow;
+import com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher;
+import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.touch.CustomActionsListener;
 import com.android.launcher3.views.ActivityContext;
 
@@ -261,14 +265,22 @@ public abstract class BaseAllAppsAdapter
                 });
                 return new ViewHolder(icon);
             case VIEW_TYPE_EMPTY_SEARCH:
-                return new ViewHolder(mLayoutInflater.inflate(R.layout.all_apps_empty_search,
+                return new ViewHolder(mLayoutInflater.inflate(
+                        mActivityContext instanceof SecondaryDisplayLauncher sdl
+                                && sdl.isOnlyAppDrawer()
+                                ? R.layout.all_apps_empty_search_workspace
+                                : R.layout.all_apps_empty_search,
                         parent, false));
             case VIEW_TYPE_ALL_APPS_DIVIDER, VIEW_TYPE_PRIVATE_SPACE_SYS_APPS_DIVIDER:
                 return new ViewHolder(mLayoutInflater.inflate(
                         R.layout.private_space_divider, parent, false));
             case VIEW_TYPE_WORK_EDU_CARD:
+                boolean isDesktop = Flags.enableDesktopWorkProfileEducationCard()
+                        && mActivityContext.getDeviceProfile().inv.deviceType
+                                == InvariantDeviceProfile.TYPE_DESKTOP;
                 return new ViewHolder(mLayoutInflater.inflate(
-                        R.layout.work_apps_edu, parent, false));
+                        isDesktop ? R.layout.work_apps_edu_desktop : R.layout.work_apps_edu,
+                                          parent, false));
             case VIEW_TYPE_WORK_DISABLED_CARD:
                 return new ViewHolder(mLayoutInflater.inflate(
                         R.layout.work_apps_paused, parent, false));
@@ -365,6 +377,14 @@ public abstract class BaseAllAppsAdapter
                         new SectionDecorationInfo(mActivityContext.asContext(), roundRegions);
                 break;
             case VIEW_TYPE_PRIVATE_SPACE_SYS_APPS_DIVIDER:
+                if (TestProtocol.sDebugTracing) {
+                    Log.d(TestProtocol.TAG_PS_LOCK_FLAKY, TestProtocol.getSafeString(() ->
+                            "onBindViewHolder: binding divider at pos=" + position
+                            + ", currentState="
+                            + mApps.getPrivateProfileManager().getCurrentState()
+                            + ", visibility=" + holder.itemView.getVisibility()
+                            + ", alpha=" + holder.itemView.getAlpha()));
+                }
                 adapterItem = mApps.getAdapterItems().get(position);
                 adapterItem.decorationInfo =
                         mApps.getPrivateProfileManager().getCurrentState() == STATE_DISABLED
@@ -407,13 +427,17 @@ public abstract class BaseAllAppsAdapter
     }
 
     private BubbleTextView getIconOnCreateSetup(ViewGroup parent) {
+        boolean twoLines = mActivityContext.getDeviceProfile().inv.enableTwoLinesInAllApps;
         final boolean horizontalList = AppDrawerStyle.isHorizontalList(getDrawerStyle());
-        final int layout;
+        int layout;
         if (horizontalList) {
             layout = R.layout.all_apps_icon_horizontal_list;
+        } else if (mActivityContext instanceof SecondaryDisplayLauncher sdl && sdl.isOnlyAppDrawer()) {
+            layout = twoLines
+                    ? R.layout.all_apps_icon_workspace_twoline
+                    : R.layout.all_apps_icon_workspace;
         } else {
-            layout = LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE.get(mActivityContext.asContext())
-                    ? R.layout.all_apps_icon_twoline : R.layout.all_apps_icon;
+            layout = twoLines ? R.layout.all_apps_icon_twoline : R.layout.all_apps_icon;
         }
         BubbleTextView icon = (BubbleTextView) mLayoutInflater.inflate(
                 layout, parent, false);

@@ -48,6 +48,7 @@ private constructor(
     val maxLength: Int?,
     val resetAction: (() -> Unit)?,
     onSubmit: (String) -> Boolean,
+    onDismiss: (() -> Unit)? = null,
 ) :
     DialogViewModel<HomeScreenFilesRenameDialogViewModel>(
         title = title,
@@ -61,12 +62,14 @@ private constructor(
                 .asContext()
                 .getString(R.string.home_screen_files_rename_dialog_positive_button),
         onPositiveButtonClick = { viewModel -> onSubmit(viewModel.name.value.text.trim()) },
+        onDismiss = onDismiss,
     ) {
 
     constructor(
         activityContext: ActivityContext,
         file: HomeScreenFile,
         provider: HomeScreenFilesProvider,
+        onDismiss: (() -> Unit)? = null,
     ) : this(
         activityContext = activityContext,
         title =
@@ -81,6 +84,7 @@ private constructor(
         maxLength = null,
         resetAction = null,
         onSubmit = { name -> renameFile(activityContext, file, provider, name) },
+        onDismiss = onDismiss,
     )
 
     // The name which the item should be renamed to. Updated via user interaction with the dialog.

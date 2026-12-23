@@ -52,6 +52,8 @@ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 public class SettingsActivity extends CollapsingToolbarBaseActivity
         implements OnPreferenceStartFragmentCallback, OnPreferenceStartScreenCallback {
 
+    public static final String HOME_SEARCH_BAR_SETTINGS = "home_search_bar_settings";
+
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
 
     // Intent extra to indicate the pref-key to highlighted when opening the settings activity

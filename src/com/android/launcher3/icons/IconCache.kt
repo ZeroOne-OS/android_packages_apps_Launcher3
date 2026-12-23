@@ -33,7 +33,6 @@ import android.util.Log
 import android.util.SparseArray
 import androidx.annotation.AnyThread
 import androidx.annotation.VisibleForTesting
-import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT
@@ -134,11 +133,7 @@ constructor(
     fun updateIconsForPkg(packageName: String, user: UserHandle) {
         val apps = launcherApps.getActivityList(packageName, user)
 
-        if (
-            Flags.restoreArchivedAppIconsFromDb() &&
-                ATLEAST_V &&
-                apps.any { it.applicationInfo.isArchived }
-        ) {
+        if (ATLEAST_V && apps.any { it.applicationInfo.isArchived }) {
             // When archiving app icon, don't delete old icon so it can be re-used.
             return
         }
@@ -233,7 +228,6 @@ constructor(
         lookupFlag: CacheLookupFlag,
     ) {
         val isAppArchived =
-            Flags.enableSupportForArchiving() &&
                 ATLEAST_V &&
                 activityInfo != null &&
                 activityInfo.activityInfo.isArchived
@@ -329,7 +323,7 @@ constructor(
         if (info.isFileSystemItem()) {
             val hsf = info.homeScreenFile
             if (hsf == null) {
-                info.bitmap = getDefaultIcon(info.user)
+                info.bitmap = BitmapInfo.LOW_RES_INFO
             } else {
                 val entry =
                     cacheLocked(
@@ -340,6 +334,9 @@ constructor(
                         lookupFlag,
                     )
                 applyCacheEntry(entry, info)
+                if (isDefaultIcon(info.bitmap, info.user)) {
+                    info.bitmap = BitmapInfo.LOW_RES_INFO
+                }
             }
         } else if (info.itemType == Favorites.ITEM_TYPE_DEEP_SHORTCUT) {
             val sk = ShortcutKey.fromItemInfo(info)
@@ -427,9 +424,11 @@ constructor(
 
     /** Load and fill icons requested in iconRequestInfos using a single bulk sql query. */
     @Synchronized
-    fun <T : ItemInfoWithIcon> getTitlesAndIconsInBulk(iconRequestInfos: List<IconRequestInfo<T>>) {
-        Trace.beginSection("loadIconsInBulk")
-
+    fun <T : ItemInfoWithIcon> getTitlesAndIconsInBulk(
+        iconRequestInfos: List<IconRequestInfo<T>>,
+        traceTag: String,
+    ) {
+        Trace.beginSection(traceTag)
         iconRequestInfos
             .filter {
                 if (it.itemInfo.targetComponent == null) {
@@ -452,6 +451,16 @@ constructor(
                 loadIconSubsection(bulkLookupKey, sectionRequestInfos)
                 Trace.endSection()
             }
+
+        iconRequestInfos.forEach {
+            if (isDefaultIcon(it.itemInfo.bitmap, it.itemInfo.user)) {
+                Log.d(
+                    TAG,
+                    "getTitlesAndIconsInBulk, loading blob fallback for ${it.itemInfo.targetComponent}",
+                )
+                it.loadIconFromDbBlob(context)
+            }
+        }
         Trace.endSection()
     }
 
@@ -611,7 +620,7 @@ constructor(
         }
 
         // apply package override
-        if (Flags.enableSupportForArchiving() && info.isArchived) {
+        if (info.isArchived) {
             val packageEntry =
                 info.targetPackage?.let { getInMemoryPackageEntryLocked(it, info.user) }
             if (packageEntry != null && !packageEntry.bitmap.isLowRes) {
