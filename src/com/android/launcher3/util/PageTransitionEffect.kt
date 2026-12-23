@@ -72,7 +72,9 @@ object PageTransitionEffect {
 
         val p = scrollProgress.coerceIn(-1f, 1f)
         val absP = abs(p)
-        if (effect == DEFAULT || absP < 0.0005f) {
+        // A page that is fully off to the side is back in its own place: Depth and Stack hold it
+        // back while it moves, which would leave a part of it on top of the page in front.
+        if (effect == DEFAULT || absP < 0.0005f || absP > 0.9995f) {
             reset(page)
             return
         }
@@ -98,7 +100,7 @@ object PageTransitionEffect {
                     val scale = 1f - 0.14f * p
                     page.scaleX = scale
                     page.scaleY = scale
-                    page.alpha = (1f - 0.45f * p).coerceIn(0f, 1f)
+                    page.alpha = (1f - 0.45f * p).coerceIn(0f, 1f) * fadeOut(p)
                     page.translationX = w * 0.22f * p
                 } else {
                     // Incoming page from the right glides cleanly over it.
@@ -138,7 +140,7 @@ object PageTransitionEffect {
                     page.scaleX = scale
                     page.scaleY = scale
                     page.translationX = w * 0.55f * p
-                    page.alpha = (1f - 0.55f * p).coerceIn(0f, 1f)
+                    page.alpha = (1f - 0.55f * p).coerceIn(0f, 1f) * fadeOut(p)
                 } else {
                     page.alpha = (1f - 0.1f * absP).coerceIn(0f, 1f)
                 }
@@ -171,6 +173,9 @@ object PageTransitionEffect {
             }
         }
     }
+
+    /** Fades a page that is held back to nothing over the last third of its way out. */
+    private fun fadeOut(progress: Float): Float = ((1f - progress) * 3f).coerceIn(0f, 1f)
 
     /**
      * Companion transform for page 0 while swiping right into the -1 Google Feed overlay.
