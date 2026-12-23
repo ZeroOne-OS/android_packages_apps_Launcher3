@@ -65,7 +65,7 @@ fun MiscSettingsScreen(
     val scrollState = rememberScrollState()
 
     var blurDepth by rememberIntPref("pref_blur_depth", 60)
-    var burnInProtection by rememberBooleanPref("pref_navbar_burn_in_protection", false)
+    var burnInProtection by rememberBooleanPref("pref_navbar_burn_in_protection", true)
     var burnInInterval by rememberIntPref("pref_navbar_burn_in_interval", 60)
     var translucency by rememberIntPref("pref_surface_translucency", 100)
     var motionStyle by rememberStringPref("pref_motion_style", "standard")

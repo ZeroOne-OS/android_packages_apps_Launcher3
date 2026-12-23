@@ -403,7 +403,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val DOUBLE_TAP_ACTION = backedUpItem("pref_double_tap_action", "sleep")
         /** What pinching in on blank home screen space does ("none" leaves pinches alone). */
         @JvmField val PINCH_ACTION = backedUpItem("pref_pinch_action", "none")
-        @JvmField val NAVBAR_BURN_IN_PROTECTION = backedUpItem("pref_navbar_burn_in_protection", false)
+        @JvmField val NAVBAR_BURN_IN_PROTECTION = backedUpItem("pref_navbar_burn_in_protection", true)
         @JvmField val NAVBAR_BURN_IN_INTERVAL = backedUpItem("pref_navbar_burn_in_interval", 60)
         @JvmField
         val TASKBAR_PINNING =
