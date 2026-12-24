@@ -33,5 +33,5 @@
     <color name="black">#FAFAFA</color>
     <color name="off_black">#90FAFAFA</color>
 
-    <color name="app_drawer_search_bar_color">@color/system_surface_container_high_dark</color>
+    <color name="app_drawer_search_bar_color">@android:color/system_surface_container_high_dark</color>
 </resources>

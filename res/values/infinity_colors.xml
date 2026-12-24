@@ -34,5 +34,5 @@
     <color name="black">#171717</color>
     <color name="off_black">#90171717</color>
 
-    <color name="app_drawer_search_bar_color">@color/system_surface_container_high_light</color>
+    <color name="app_drawer_search_bar_color">@android:color/system_surface_container_high_light</color>
 </resources>
