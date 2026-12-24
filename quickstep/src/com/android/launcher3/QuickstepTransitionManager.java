@@ -58,6 +58,7 @@ import static com.android.launcher3.desktop.DesktopAppLaunchTransitionManager.is
 import static com.android.launcher3.taskbar.TaskbarStashController.TASKBAR_STASH_DURATION_WITHOUT_ICON_ALIGNMENT;
 import static com.android.launcher3.testing.shared.TestProtocol.WALLPAPER_OPEN_ANIMATION_FINISHED_MESSAGE;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
+import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE;
 import static com.android.launcher3.views.FloatingIconView.SHAPE_PROGRESS_DURATION;
 import static com.android.quickstep.util.AnimUtils.clampToDuration;
@@ -149,6 +150,8 @@ import com.android.launcher3.desktop.DeskToFullscreenTransition;
 import com.android.launcher3.desktop.DesktopAppLaunchTransition.AppLaunchType;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.dragndrop.DragLayer;
+import com.android.launcher3.icons.FastBitmapDrawable;
+import com.android.launcher3.icons.mono.ThemedIconDelegate;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.remoteanimations.AnimOpenProperties;
 import com.android.launcher3.testing.shared.ResourceUtils;
@@ -203,6 +206,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.WeakHashMap;
 import java.util.function.Function;
 
 /**
@@ -331,6 +335,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     HomeVisibilityState.VisibilityChangeListener mHomeVisibilityChangeListener;
 
     private LaunchPreview mImmediatePreview;
+    // Background color per icon bitmap, 0 if the icon has none. Main thread only.
+    private final WeakHashMap<Bitmap, Integer> mIconBackgroundColors = new WeakHashMap<>();
     private long mPreviewJoinMs;
 
     /**
@@ -397,12 +403,33 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
+    /** Returns the first opaque color below the top edge of the icon, just inside its outline. */
+    private static int sampleIconBackgroundColor(Bitmap icon, int fallback) {
+        int width = icon.getWidth();
+        int height = icon.getHeight();
+        int step = height / 32;
+        if (step == 0) {
+            return fallback;
+        }
+        for (int y = 2 * step; y < height / 2; y += step) {
+            int px = icon.getPixel(width / 2, y);
+            if (Color.alpha(px) == 0xff) {
+                int inner = icon.getPixel(width / 2, y + 2 * step);
+                return Color.alpha(inner) == 0xff ? inner : px;
+            }
+        }
+        return fallback;
+    }
+
     /**
      * Lightweight non-interactive overlay that starts expanding from the tapped icon at t=0
      * using the exact same AppOpenStyle curves and AnimOpenProperties geometry as
      * {@link #getOpeningWindowAnimators}, then hands off cleanly once WM's surface arrives.
      */
     private final class LaunchPreview extends View {
+        // Part of the animation during which the fill fades in.
+        private static final float FILL_FADE_IN_FRACTION = 1f / 8f;
+
         final BubbleTextView source;
         final ItemInfo item;
         final ViewGroup root;
@@ -498,28 +525,40 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) {
                 fallback = tv.data | 0xff000000;
             }
-            // Software 32x32 sample avoids GPU readback stalls on the tap frame.
-            final int size = 32;
-            Rect savedBounds = new Rect(icon.getBounds());
-            Bitmap bitmap = null;
-            try {
-                bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(bitmap);
-                icon.setBounds(0, 0, size, size);
-                icon.draw(canvas);
-                for (int y = 2; y < size / 2; y++) {
-                    int px = bitmap.getPixel(size / 2, y);
-                    if (Color.alpha(px) == 0xff) {
-                        int inner = bitmap.getPixel(size / 2, Math.min(size - 1, y + 2));
-                        return (Color.alpha(inner) == 0xff ? inner : px) | 0xff000000;
-                    }
-                }
-            } catch (RuntimeException e) {
-                Log.w(TAG, "Launch preview: icon color unavailable", e);
-            } finally {
-                if (bitmap != null) bitmap.recycle();
-                icon.setBounds(savedBounds);
+            if (!(icon instanceof FastBitmapDrawable fastIcon)) {
+                return fallback;
             }
+            if (fastIcon.getDelegate() instanceof ThemedIconDelegate themed) {
+                return themed.getPaint().getColor() | 0xff000000;
+            }
+            Bitmap bitmap = fastIcon.bitmapInfo.icon;
+            if (bitmap.getConfig() != Bitmap.Config.HARDWARE) {
+                return sampleIconBackgroundColor(bitmap, fallback);
+            }
+            Integer known = mIconBackgroundColors.get(bitmap);
+            if (known != null) {
+                return known != 0 ? known : fallback;
+            }
+            // Cached icons are hardware bitmaps. Read them back off the main thread, so the tap
+            // frame never waits for the GPU, and use the color while the fill is still fading in.
+            UI_HELPER_EXECUTOR.execute(() -> {
+                int color;
+                try {
+                    Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+                    if (copy == null) return;
+                    color = sampleIconBackgroundColor(copy, 0);
+                    copy.recycle();
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Launch preview: icon color unavailable", e);
+                    return;
+                }
+                MAIN_EXECUTOR.execute(() -> {
+                    mIconBackgroundColors.put(bitmap, color);
+                    if (color != 0 && !removed && progress < FILL_FADE_IN_FRACTION) {
+                        fill.setColor(color);
+                    }
+                });
+            });
             return fallback;
         }
 
@@ -561,7 +600,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     ? Math.max(properties.cropWidthStart, properties.cropHeightStart) / 2f
                     : 0f;
             float radius = Utilities.mapRange(ty, startRadius, endRadius) * scale;
-            fill.setAlpha(Math.round(255f * Math.min(1f, progress * 8f)));
+            fill.setAlpha(Math.round(255f * Math.min(1f, progress / FILL_FADE_IN_FRACTION)));
             canvas.drawRoundRect(frame, radius, radius, fill);
 
             float logoSize = Math.min(Math.min(width, height), iconBounds.width() * 1.45f);
