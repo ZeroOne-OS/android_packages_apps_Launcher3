@@ -2690,6 +2690,11 @@ public class Launcher extends StatefulActivity<LauncherState>
         // Overridden
     }
 
+    /** Turns the screen off for a home screen gesture. */
+    public void onSleepEvent(MotionEvent ev) {
+        // Overridden
+    }
+
     public void closeOpenViews() {
         closeOpenViews(true);
     }

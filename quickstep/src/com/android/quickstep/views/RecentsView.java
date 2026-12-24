@@ -6245,7 +6245,7 @@ public abstract class RecentsView<
                 if (tv != null) {
                     if (child.getTranslationZ() != 0f) child.setTranslationZ(0f);
                     if (child.getRotationY() != 0f) child.setRotationY(0f);
-                    tv.setColorTint(0f, 0);
+                    tv.setColorTint(0f);
                 }
             }
 
@@ -6346,7 +6346,7 @@ public abstract class RecentsView<
                 }
 
                 float depthProgress = Math.min(1f, excess / (childSize * 1.5f));
-                tv.setColorTint(0.3f * depthProgress * overlapFactor, android.graphics.Color.BLACK);
+                tv.setColorTint(0.3f * depthProgress * overlapFactor);
 
                 float stackScaleFactor = 1f - (depthProgress * 0.15f);
                 float finalScale = baseScale * (1f - (1f - stackScaleFactor) * overlapFactor);
@@ -6360,7 +6360,7 @@ public abstract class RecentsView<
         }
 
         if (child.getTranslationZ() != 0f) child.setTranslationZ(0f);
-        tv.setColorTint(0f, 0);
+        tv.setColorTint(0f);
         if (child.getScaleX() != baseScale) {
             child.setScaleX(baseScale);
             child.setScaleY(baseScale);

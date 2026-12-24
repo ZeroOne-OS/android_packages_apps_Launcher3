@@ -443,7 +443,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             Rect target = new Rect(0, 0, root.getWidth(), root.getHeight());
             if (mDeviceProfile.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent()
-                    && mDeviceProfile.getTaskbarProfile().isTaskbarPresentInApps()
+                    && !mLauncher.getLauncherUiState().isTaskbarStashedInApp()
                     && !isTransientTaskbar()) {
                 int bottom = mSystemUiProxy.getHomeVisibilityState().getNavbarInsetPosition()
                         - rootLocation[1];

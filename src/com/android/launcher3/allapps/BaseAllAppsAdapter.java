@@ -427,7 +427,7 @@ public abstract class BaseAllAppsAdapter
     }
 
     private BubbleTextView getIconOnCreateSetup(ViewGroup parent) {
-        boolean twoLines = mActivityContext.getDeviceProfile().inv.enableTwoLinesInAllApps;
+        boolean twoLines = LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE.get(parent.getContext());
         final boolean horizontalList = AppDrawerStyle.isHorizontalList(getDrawerStyle());
         int layout;
         if (horizontalList) {

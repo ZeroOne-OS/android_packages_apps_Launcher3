@@ -145,9 +145,10 @@ import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.MSDLPlayerWrapper;
 import com.android.launcher3.util.NavigationMode;
 import com.android.launcher3.util.SafeCloseable;
-import com.android.launcher3.util.SplitConfigurationOptions.SplitPositionOption;
+import com.android.launcher3.util.SplitConfigurationOptions;
 import com.android.launcher3.util.ThreadedAnimator;
 import com.android.launcher3.util.TraceHelper;
+import com.android.launcher3.util.VibratorWrapper;
 import com.android.mechanics.MotionValue;
 import com.android.mechanics.haptics.HapticsExperimentalApi;
 import com.android.mechanics.spec.InputDirection;
@@ -172,6 +173,7 @@ import com.android.quickstep.util.SurfaceTransaction;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.SwipePipToHomeAnimator;
 import com.android.quickstep.util.TaskViewSimulator;
+import com.android.quickstep.util.TransformParams;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
 import com.android.quickstep.views.TaskContainer;
@@ -3095,16 +3097,10 @@ public abstract class AbsSwipeUpHandler<
             return false;
         }
 
-        List<SplitPositionOption> splitOptions = mRecentsView.getPagedOrientationHandler()
-                .getSplitPositionOptions(mContainer.getDeviceProfile());
-        if (splitOptions.isEmpty()) {
-            return false;
-        }
-
         mRecentsView.initiateSplitSelect(
                 taskContainer,
-                splitOptions.get(0).stagePosition,
-                StatsLogManager.LauncherEvent.LAUNCHER_OVERVIEW_ACTIONS_SPLIT);
+                SplitConfigurationOptions.STAGE_POSITION_TOP_OR_LEFT,
+                StatsLogManager.LauncherEvent.LAUNCHER_APP_ICON_MENU_SPLIT_LEFT_TOP);
         return true;
     }
 

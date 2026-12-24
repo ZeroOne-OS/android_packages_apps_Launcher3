@@ -1062,29 +1062,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 .map(s -> (SystemShortcut<?>) s.getShortcut(launcher, mInfo, this))
                 .filter(s -> s != null)
                 .collect(Collectors.toList());
-        if (Flags.homeScreenEditImprovements()) {
-            boolean hasRemove = false;
-            for (SystemShortcut<?> shortcut : systemShortcuts) {
-                if (shortcut instanceof SystemShortcut.RemoveApp) {
-                    hasRemove = true;
-                    break;
-                }
-            }
-            if (!hasRemove) {
-                SystemShortcut<?> removeShortcut =
-                        SystemShortcut.REMOVE.getShortcut(launcher, mInfo, this);
-                if (removeShortcut != null) {
-                    systemShortcuts.add(0, removeShortcut);
-                }
-            }
-        }
         if (Flags.expandableLongPressMenu()) {
             List<PopupItem> popupItems = new ArrayList<>(systemShortcuts.size());
             for (SystemShortcut<?> shortcut : systemShortcuts) {
                 final SystemShortcut<?> s = shortcut;
                 popupItems.add(new PopupItem(
                         s.getIconResId(),
-                        s.getLabelResId(),
+                        s.getLabel(),
                         () -> {
                             s.onClick(this);
                             return Unit.INSTANCE;

@@ -616,6 +616,13 @@ constructor(
     private var taskDismissButtonAnimator: ObjectAnimator? = null
     private var taskDismissButtonEnabled: Boolean = false
 
+    /** Tints the thumbnails and hides the app chips, for the stacked Recents styles. */
+    fun setColorTint(amount: Float) {
+        val chipAlpha = Utilities.mapToRange(amount, 0f, 0.5f, 1f, 0f, Interpolators.LINEAR)
+        getTaskIcons().forEach { (icon, _) -> icon.colorTintAlpha = chipAlpha }
+        taskContainers.forEach { it.updateTintAmount(amount) }
+    }
+
     /**
      * Returns a sequence of [Pair]s, where each pair contains a [IconAppChipView] and its
      * corresponding [TransformingTouchDelegate].

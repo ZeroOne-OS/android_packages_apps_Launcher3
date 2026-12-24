@@ -5,14 +5,13 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 
-import com.android.launcher3.BuildConfig;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.util.ComponentKey;
 
 public class IconDatabase {
 
-    public static final String PREF_FILE_NAME = BuildConfig.APPLICATION_ID + ".ICON_DATABASE";
+    public static final String PREF_FILE_NAME = "com.android.launcher3.ICON_DATABASE";
     public static final String KEY_ICON_PACK = "pref_icon_pack";
     public static final String VALUE_DEFAULT = "";
     private static final String DRAWABLE_SEPARATOR = "::";

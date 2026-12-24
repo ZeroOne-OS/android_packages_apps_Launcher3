@@ -244,16 +244,14 @@ public class DatabaseHelper extends SQLiteOpenHelper implements
                         Favorites.SCREEN, IntArray.wrap(-777, -778)), null);
             }
             case 30: {
-                if (BuildConfig.USE_QUICKSPACE_VIEW) {
-                    // Clean up first row in screen 0 as it might contain junk data.
-                    Log.d(TAG, "Cleaning up first row");
-                    db.delete(Favorites.TABLE_NAME,
-                            String.format(Locale.ENGLISH,
-                                    "%1$s = %2$d AND %3$s = %4$d AND %5$s = %6$d",
-                                    Favorites.SCREEN, 0,
-                                    Favorites.CONTAINER, Favorites.CONTAINER_DESKTOP,
-                                    Favorites.CELLY, 0), null);
-                }
+                // Clean up first row in screen 0 as it might contain junk data.
+                Log.d(TAG, "Cleaning up first row");
+                db.delete(Favorites.TABLE_NAME,
+                        String.format(Locale.ENGLISH,
+                                "%1$s = %2$d AND %3$s = %4$d AND %5$s = %6$d",
+                                Favorites.SCREEN, 0,
+                                Favorites.CONTAINER, Favorites.CONTAINER_DESKTOP,
+                                Favorites.CELLY, 0), null);
             }
             case 31: {
                 LauncherDbUtils.migrateLegacyShortcuts(mContext, db);
