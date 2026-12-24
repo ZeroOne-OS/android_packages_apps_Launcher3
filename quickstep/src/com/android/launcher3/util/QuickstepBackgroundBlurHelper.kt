@@ -55,7 +55,6 @@ import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.popup.PopupContainer
 import com.android.launcher3.statemanager.StateManager
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
-import com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE
 import com.android.launcher3.views.ActivityContext
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap

@@ -139,7 +139,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             // Bouncy mode lets the folder shape and icons overshoot when opening, and scales the
             // shape springs with the speed slider.
             val bouncyShape =
-                damping == DAMPING_SHAPE_POSITION && BouncyAnimations.isEnabled(context)
+                damping == DAMPING_SHAPE_POSITION_MOBILE && BouncyAnimations.isEnabled(context)
             val dampingRatio =
                 if (bouncyShape && isOpening) BouncyAnimations.folderOpenDamping(context)
                 else damping

@@ -42,6 +42,7 @@ import androidx.core.view.descendants
 import com.android.internal.widget.remotecompose.player.RemoteComposePlayer
 import com.android.launcher3.CheckLongPressHelper
 import com.android.launcher3.Flags
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R.attr
 import com.android.launcher3.R.dimen
 import com.android.launcher3.R.drawable

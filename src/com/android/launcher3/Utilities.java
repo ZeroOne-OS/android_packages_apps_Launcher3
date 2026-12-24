@@ -1063,4 +1063,9 @@ public static boolean useAlternativeQuickspaceUI(Context context) {
     public static void startLmoFreeform(Context context, ComponentName activity) {
         startLmoFreeform(context, activity, UserHandle.myUserId());
     }
+
+    /** Whether the home screen may be changed: false while its layout is locked. */
+    public static boolean isWorkspaceEditAllowed(Context context) {
+        return !LauncherPrefs.WORKSPACE_LOCK.get(context);
+    }
 }

@@ -95,7 +95,9 @@ constructor(
 
     private var recentTasksChangedListener: RecentTasksChangedListener? = null
 
-    private val sandboxChangeListener = Runnable { onRecentTasksChanged() }
+    private val sandboxChangeListener = Runnable {
+        onRecentTasksChanged(IRecentTasksListener.FLAG_TASK_ORDER)
+    }
 
     // Track displays that belong to virtual devices. Tasks on such displays are treated as if
     // they are running on the default display.

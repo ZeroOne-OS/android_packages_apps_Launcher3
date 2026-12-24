@@ -87,12 +87,11 @@ data class FolderAnimationData(
             val initialFolderSize = (scaledFolderRadius * 2) * scaleRelativeToDragLayer
             val initialFolderWidth = previewBackground.scaledWidth * scaleRelativeToDragLayer
             val initialFolderHeight = previewBackground.scaledHeight * scaleRelativeToDragLayer
+            val hasScale = baseIconSize > 0f && previewSize > 0f
+            val folderScale: Float = if (hasScale) previewSize / baseIconSize else 1f
             val initialFolderScale =
-                if (baseIconSize > 0f && previewSize > 0f) {
-                    (previewSize / baseIconSize * scaleRelativeToDragLayer).coerceIn(0.25f, 1.0f)
-                } else {
-                    scaleRelativeToDragLayer
-                }
+                if (hasScale) (folderScale * scaleRelativeToDragLayer).coerceIn(0.25f, 1.0f)
+                else scaleRelativeToDragLayer
 
             // Get offsets for Previews and Content
             val initialPreviewItemOffsetX =

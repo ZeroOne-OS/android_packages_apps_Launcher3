@@ -89,7 +89,7 @@ object WorkspaceLongPressOptions {
             addWallpaperOption()
             addWidgetsOption(ctx)
             addEditHomeScreenOption()
-            addAllAppsOption()
+            addAllAppsOption(ctx)
             addFolderCreationOption()
             addHomeOrganizerOption()
             addSettingsOption()
@@ -186,7 +186,7 @@ object WorkspaceLongPressOptions {
         }
     }
 
-    private fun MutableList<PopupData>.addAllAppsOption() {
+    private fun MutableList<PopupData>.addAllAppsOption(ctx: Context) {
         if (!AppDrawerStyle.isIos(AppDrawerStyle.get(ctx))) {
             add(
                 PopupData(
@@ -200,8 +200,8 @@ object WorkspaceLongPressOptions {
                         stateManager.goToState(LauncherState.ALL_APPS)
                     }
                 }
-            }
-        )
+            )
+        }
     }
 
     private fun MutableList<PopupData>.addFolderCreationOption() {

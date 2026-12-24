@@ -35,6 +35,8 @@ import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.LauncherConstants.ActivityCodes.REQUEST_RECONFIGURE_APPWIDGET
+import com.android.launcher3.LauncherPrefChangeListener
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherPrefs.Companion.KEY_SHOW_QSB_ON_HOMESCREEN
 import com.android.launcher3.LauncherPrefs.Companion.SHOW_QSB_ON_HOMESCREEN
 import com.android.launcher3.R

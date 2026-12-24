@@ -29,8 +29,14 @@ class DockSearchPillView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : LinearLayout(context, attrs, defStyleAttr), Reorderable {
 
-    private val translateDelegate = MultiTranslateDelegate(this)
-    private var scaleForReorderBounce = 1f
+    override val translateDelegate = MultiTranslateDelegate(this)
+    override var reorderBounceScale = 1f
+        set(value) {
+            field = value
+            super.setScaleX(value)
+            super.setScaleY(value)
+        }
+
     private var pressed = false
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == QsbLayout.PREF_DOCK_SEARCH_LAUNCHER) refreshSearchAppearance()
@@ -87,19 +93,9 @@ class DockSearchPillView @JvmOverloads constructor(
         pressed = isPressedNow
         val target = if (isPressedNow) 0.96f else 1f
         animate()
-            .scaleX(target * scaleForReorderBounce)
-            .scaleY(target * scaleForReorderBounce)
+            .scaleX(target * reorderBounceScale)
+            .scaleY(target * reorderBounceScale)
             .setDuration(if (isPressedNow) 80L else 140L)
             .start()
     }
-
-    override fun getTranslateDelegate(): MultiTranslateDelegate = translateDelegate
-
-    override fun setReorderBounceScale(scale: Float) {
-        scaleForReorderBounce = scale
-        super.setScaleX(scale)
-        super.setScaleY(scale)
-    }
-
-    override fun getReorderBounceScale(): Float = scaleForReorderBounce
 }
