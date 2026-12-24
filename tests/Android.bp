@@ -154,10 +154,10 @@ android_test {
     ],
     use_embedded_native_libs: false,
     compile_multilib: "both",
-    instrumentation_for: "Launcher3QuickStep",
+    instrumentation_for: "ZeroLauncher",
     manifest: "AndroidManifest.xml",
     platform_apis: true,
-    data: [":Launcher3QuickStep"],
+    data: [":ZeroLauncher"],
     enable_ksp: true,
     plugins: [
         "mutable-dagger-compiler",
