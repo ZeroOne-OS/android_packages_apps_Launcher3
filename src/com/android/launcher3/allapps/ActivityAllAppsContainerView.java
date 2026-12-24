@@ -1634,6 +1634,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             adapterHolder.mPadding.right = grid.getAllAppsProfile().getPadding().right;
             adapterHolder.applyPadding();
         });
+        applyOneUiPagePadding();
         if (isAllAppsFloatingSearchBarEnabled()) {
             updateFastScrollerMarginForBottomSearchBar();
         }
@@ -1676,7 +1677,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 0,
                 0 // Bottom left
         };
-        applyOneUiPagePadding();
     }
 
     private void drawFullscreenBackgroundOnScrim(Canvas canvas, float scale,
