@@ -138,6 +138,10 @@ data class AllAppsProfile(
                         cellContentDimensions.iconSizePx =
                             iconSizeSteps.getIconSmallerThan(allAppsCellHeightPx)
                     }
+                } else if (responsiveAllAppsHeightSpec.spec.cellSize.fixedSize > 0f) {
+                    // The list scrolls: give large icons and labels a higher row, so that the size
+                    // the user picked is kept.
+                    allAppsCellHeightPx = cellContentDimensions.getCellContentHeight()
                 } else {
                     cellContentDimensions.resizeToFitCellHeight(allAppsCellHeightPx, iconSizeSteps)
                 }

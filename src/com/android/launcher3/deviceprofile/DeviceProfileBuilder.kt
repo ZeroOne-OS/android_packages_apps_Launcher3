@@ -55,6 +55,7 @@ import com.android.launcher3.util.IconSizeSteps
 import com.android.launcher3.util.ResourceHelper
 import com.android.launcher3.util.WindowBounds
 import com.android.launcher3.util.window.WindowManagerProxy
+import kotlin.math.max
 
 class DeviceProfileBuilder(
     private val inv: InvariantDeviceProfile,
@@ -319,11 +320,13 @@ class DeviceProfileBuilder(
                 ResourceHelper(context, displayOptionSpec.allAppsCellSpecsId)
             )
         val responsiveAllAppsCellSpec =
-            allAppsCellSpecs.getCalculatedSpec(
-                responsiveAspectRatio,
-                responsiveAllAppsHeightSpec.availableSpace,
-                responsiveWorkspaceCellSpec,
-            )
+            allAppsCellSpecs
+                .getCalculatedSpec(
+                    responsiveAspectRatio,
+                    responsiveAllAppsHeightSpec.availableSpace,
+                    responsiveWorkspaceCellSpec,
+                )
+                .scaledByUser()
 
         val isSeascape = deviceProperties.isSeascape(inv)
         val workspaceProfile =
@@ -374,15 +377,26 @@ class DeviceProfileBuilder(
                 allAppsProfile.copyWithCellHeightPx(
                     (cellWidth * allAppsCellHeightMultiplier).toInt()
                 )
-        } else if (
-            prefs.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE) &&
-                allAppsProfile.maxAllAppsTextLineCount != 2
-        ) {
-            // Add extra textHeight to the existing allAppsCellHeight.
+        } else {
+            val textHeight = Utilities.calculateTextHeight(allAppsProfile.iconTextSizePx)
+            // Two line labels need extra room, unless the spec already has it.
+            val extraTextHeight =
+                if (
+                    prefs.get(LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE) &&
+                        allAppsProfile.maxAllAppsTextLineCount != 2
+                )
+                    textHeight
+                else 0
+            val contentHeight =
+                allAppsProfile.iconSizePx +
+                    allAppsProfile.iconDrawablePaddingPx +
+                    textHeight * allAppsProfile.maxAllAppsTextLineCount
             allAppsProfile =
                 allAppsProfile.copyWithCellHeightPx(
-                    (allAppsProfile.cellHeightPx * allAppsCellHeightMultiplier).toInt() +
-                        Utilities.calculateTextHeight(allAppsProfile.iconTextSizePx)
+                    max(
+                        (allAppsProfile.cellHeightPx * allAppsCellHeightMultiplier).toInt(),
+                        contentHeight,
+                    ) + extraTextHeight
                 )
         }
         val bottomSheetProfile =
@@ -428,7 +442,6 @@ class DeviceProfileBuilder(
                 if (prefs.get(LauncherPrefs.RECENTS_MEMINFO))
                     res.getDimensionPixelSize(R.dimen.meminfo_claimed_height)
                 else 0,
-            allAppsCellHeightMultiplier = allAppsCellHeightMultiplier,
             isTaskbarEnabled =
                 isTaskbarEnabledBySetting(displayInfo.context, deviceProperties.isLargeScreen),
             hasPillDockStyle =
@@ -439,13 +452,19 @@ class DeviceProfileBuilder(
         )
     }
 
-    /** The spec with the icon and label size from the launcher's settings applied. */
+    /**
+     * The spec with the icon and label size from the launcher's settings applied. Sizes that match
+     * the workspace have them already.
+     */
     private fun CalculatedCellSpec.scaledByUser(): CalculatedCellSpec {
         val iconScale = inv.launcherPrefs.get(LauncherPrefs.ICON_SIZE) / 100f
         val textScale = inv.launcherPrefs.get(LauncherPrefs.FONT_SIZE) / 100f
         return copy(
-            iconSize = (iconSize * iconScale).toInt(),
-            iconTextSize = (iconTextSize * textScale).toInt(),
+            iconSize =
+                if (spec.iconSize.matchWorkspace) iconSize else (iconSize * iconScale).toInt(),
+            iconTextSize =
+                if (spec.iconTextSize.matchWorkspace) iconTextSize
+                else (iconTextSize * textScale).toInt(),
         )
     }
 

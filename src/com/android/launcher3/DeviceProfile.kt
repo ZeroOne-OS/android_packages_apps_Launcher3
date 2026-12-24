@@ -70,8 +70,6 @@ data class DeviceProfile(
     @JvmField val isQsbVisible: Boolean = true,
     /** Height of the memory info line in Recents, 0 when it is off */
     @JvmField val memInfoHeight: Int = 0,
-    /** Row height of the app drawer the user picked, 1 is the default */
-    private val allAppsCellHeightMultiplier: Float = 1f,
     private val isTaskbarEnabled: Boolean = false,
     private val hasPillDockStyle: Boolean = false,
 ) {
@@ -97,8 +95,8 @@ data class DeviceProfile(
          */
         get() =
             (ceil(
-                    ((deviceProperties.availableHeightPx - allAppsProfile.padding.top) /
-                        (allAppsProfile.cellHeightPx * allAppsCellHeightMultiplier))
+                    (deviceProperties.availableHeightPx - allAppsProfile.padding.top).toFloat() /
+                        allAppsProfile.cellHeightPx
                 ))
                 .toInt()
 
