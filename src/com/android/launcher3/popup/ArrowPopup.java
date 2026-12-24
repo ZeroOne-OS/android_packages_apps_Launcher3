@@ -302,7 +302,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
 
         colorAnimator.setDuration(0).start();
         measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-        if (mBlurBackgroundHelper.isPopupBlurEnabled()) {
+        if (canBlurBackground()) {
             post(this::applyPopupBlurToHierarchy);
         }
     }
@@ -483,6 +483,20 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
     }
 
     /**
+     * Height that the popup needs at least, for popups which are positioned before all of their
+     * content is measured.
+     */
+    @Px
+    protected int getMinContentHeight() {
+        return 0;
+    }
+
+    /** Whether the parts of the popup get the blurred background. */
+    protected boolean canBlurBackground() {
+        return mBlurBackgroundHelper.isPopupBlurEnabled();
+    }
+
+    /**
      * @see #orientAboutObject()
      *
      * @param allowAlignLeft Set to false if we already tried aligning left and didn't have room.
@@ -504,7 +518,8 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
             }
         }
         int childMargins = (numVisibleChildren - 1) * mChildContainerMargin;
-        int height = getMeasuredHeight() + extraVerticalSpace + childMargins;
+        int contentHeight = Math.max(getMeasuredHeight(), getMinContentHeight());
+        int height = contentHeight + extraVerticalSpace + childMargins;
         int width = getMeasuredWidth() + getPaddingLeft() + getPaddingRight();
 
         getTargetObjectLocation(mTempRect);
@@ -591,7 +606,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         if (mIsAboveIcon) {
             arrowLp.gravity = lp.gravity = Gravity.BOTTOM;
             lp.bottomMargin =
-                    getPopupContainer().getHeight() - y - getMeasuredHeight() - insets.top;
+                    getPopupContainer().getHeight() - y - contentHeight - insets.top;
             arrowLp.bottomMargin =
                     lp.bottomMargin - arrowLp.height - mArrowOffsetVertical - insets.bottom;
         } else {
@@ -621,7 +636,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
         if (Gravity.isVertical(mGravity)) {
             setY(dragLayer.getHeight() / 2 - getMeasuredHeight() / 2);
         }
-        if (mBlurBackgroundHelper.isPopupBlurEnabled()) {
+        if (canBlurBackground()) {
             applyPopupBlurToHierarchy();
         }
     }

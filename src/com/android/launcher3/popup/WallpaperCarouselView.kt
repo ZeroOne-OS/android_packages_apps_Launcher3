@@ -16,12 +16,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
-import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
 import com.android.launcher3.data.wallpaper.Wallpaper
 import com.android.launcher3.data.wallpaper.service.WallpaperService
 import com.android.launcher3.util.Themes
-import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.IconFrame
 import java.io.File
 
@@ -39,9 +37,6 @@ class WallpaperCarouselView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
-    private val deviceProfile: DeviceProfile by lazy {
-        (ActivityContext.lookupContext(context) as ActivityContext).deviceProfile
-    }
     private var currentItemIndex = 0
     private val iconFrame = IconFrame(context).apply {
         setIcon(R.drawable.ic_tick)
@@ -92,11 +87,10 @@ class WallpaperCarouselView @JvmOverloads constructor(
         loadingView.visibility = GONE
     }
 
-    private fun desiredWidth(): Int {
-        val props = deviceProfile.deviceProperties
-        val fraction = if (props.isLandscape || props.isPhone) 0.5 else 0.8
-        return (props.widthPx * fraction).toInt()
-    }
+    /** As wide as the menu below it. */
+    private fun desiredWidth(): Int =
+        resources.getDimensionPixelSize(R.dimen.bg_popup_item_width) -
+            2 * resources.getDimensionPixelSize(R.dimen.system_shortcut_margin_start)
 
     private fun weightFor(index: Int, expandedIndex: Int): Float =
         if (index == expandedIndex) EXPANDED_WEIGHT else COLLAPSED_WEIGHT

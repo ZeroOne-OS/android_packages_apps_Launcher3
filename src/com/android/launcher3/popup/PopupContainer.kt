@@ -27,6 +27,8 @@ import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DragSource
 import com.android.launcher3.DropTarget.DragObject
@@ -91,6 +93,9 @@ open class PopupContainer<T : ActivityContext>(
     private val animationProxyView by lazy { View(context).apply { visibility = INVISIBLE } }
 
     private var fixedDragLayerPos: Rect? = null
+
+    /** Height of the compose menu and of what is shown above it, once the menu is measured. */
+    private var composePopupHeight = 0
 
     /** Handles a deep shortcut click event. */
     private fun onDeepShortcutClick(item: WorkspaceItemInfo, iconBounds: Rect) {
@@ -238,7 +243,7 @@ open class PopupContainer<T : ActivityContext>(
                                 event,
                             )
                         },
-                        onMaxHeightMeasured = { maxHeightPx -> positionAndShow(maxHeightPx) },
+                        onMaxHeightMeasured = ::positionAndShowMenu,
                         // TODO(b/501271377): explore using CompositionLocal instead of passing
                         //  blurBackgroundHelper along.
                         blurBackgroundHelper = blurBackgroundHelper,
@@ -248,6 +253,35 @@ open class PopupContainer<T : ActivityContext>(
 
         addView(composePopup)
     }
+
+    /**
+     * Shows the compose menu. It reports its own height only, so what this popup has above it (the
+     * wallpapers) is added, or the popup opens where it does not fit and its parts overlap.
+     */
+    private fun positionAndShowMenu(maxMenuHeightPx: Int) {
+        val unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        val otherContent = children.filter { it !is ComposeView && it.isVisible }.toList()
+        if (otherContent.isEmpty()) {
+            positionAndShow(maxMenuHeightPx)
+            return
+        }
+        val otherHeight =
+            otherContent.sumOf {
+                it.measure(unspecified, unspecified)
+                it.measuredHeight + mChildContainerMargin
+            }
+        composePopupHeight = maxMenuHeightPx + otherHeight
+        if (!canBlurBackground()) {
+            mColors[0] = context.getColor(R.color.materialColorSurfaceContainer)
+        }
+        positionAndShow(composePopupHeight)
+    }
+
+    override fun getMinContentHeight(): Int = composePopupHeight
+
+    // The compose menu has a solid background unless its own blur is on: keep the parts alike.
+    override fun canBlurBackground(): Boolean =
+        super.canBlurBackground() && (composePopupHeight == 0 || Flags.enableBlurForComposeMenus())
 
     @CallSuper
     override fun handleClose(animate: Boolean) {
