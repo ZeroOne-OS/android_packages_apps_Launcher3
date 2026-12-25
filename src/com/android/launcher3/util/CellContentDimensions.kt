@@ -82,6 +82,21 @@ class CellContentDimensions(
         return cellContentHeight
     }
 
+    /**
+     * Makes the content lower without touching the icon and label size: fewer label lines first,
+     * then less padding between icon and label.
+     *
+     * @return the height of the content, which can still be more than [cellHeightPx].
+     */
+    fun compactToCellHeight(cellHeightPx: Int): Int {
+        while (getCellContentHeight() > cellHeightPx && maxLineCount >= 2) {
+            --maxLineCount
+        }
+        val overflow = max(0, getCellContentHeight() - cellHeightPx)
+        iconDrawablePaddingPx = max(0, iconDrawablePaddingPx - overflow)
+        return getCellContentHeight()
+    }
+
     /** Calculate new cellContentHeight */
     fun getCellContentHeight(): Int {
         val iconTextHeight = Utilities.calculateTextHeight(iconTextSizePx.toFloat())

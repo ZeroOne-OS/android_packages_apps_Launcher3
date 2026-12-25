@@ -22,6 +22,7 @@ import android.graphics.Rect
 import android.util.DisplayMetrics
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.Utilities.getIconSizeWithOverlap
 import com.android.launcher3.Utilities.getNormalizedIconDrawablePadding
@@ -308,9 +309,16 @@ data class WorkspaceProfile(
             var cellHeightPx = responsiveWorkspaceHeightSpec.cellSizePx
             var maxIconTextLineCount = responsiveWorkspaceCellSpec.iconTextMaxLineCount
 
+            // The user picked another icon or label size in the launcher's settings
+            val isSizedByUser =
+                inv.launcherPrefs.get(LauncherPrefs.ICON_SIZE) != 100 ||
+                    inv.launcherPrefs.get(LauncherPrefs.FONT_SIZE) != 100
+
             if (cellWidthPx < iconSizePx) {
                 // get a smaller icon size
-                iconSizePx = iconSizeSteps.getIconSmallerThan(cellWidthPx)
+                iconSizePx =
+                    if (isSizedByUser) cellWidthPx
+                    else iconSizeSteps.getIconSmallerThan(cellWidthPx)
             }
 
             var iconDrawablePaddingPx: Int
@@ -333,6 +341,35 @@ data class WorkspaceProfile(
                     iconTextSizePx,
                     maxIconTextLineCount,
                 )
+            if (isSizedByUser && !isVerticalLayout && inv.numRows > 1) {
+                // The size steps below are far apart, so most positions of the size setting would
+                // end up at the same icon size. Make room for the picked size instead: the rows
+                // take the gap between them, and only what is still missing comes off the icon.
+                val rows = inv.numRows
+                val contentHeightPx = cellContentDimensions.compactToCellHeight(cellHeightPx)
+                if (contentHeightPx > cellHeightPx) {
+                    val labelHeightPx = contentHeightPx - cellContentDimensions.iconSizePx
+                    // The dock below keeps room for one icon of the picked size and gives back
+                    // what a smaller icon leaves, so it shares the space like another row.
+                    val dockRows = if (isQsbInline) 0 else 1
+                    val sharedHeightPx =
+                        cellHeightPx * rows +
+                            cellLayoutBorderSpacePx.y * (rows - 1) +
+                            responsiveWorkspaceCellSpec.iconSize * dockRows
+                    val fittingIconSizePx =
+                        min(
+                            cellContentDimensions.iconSizePx,
+                            (sharedHeightPx - labelHeightPx * rows) / (rows + dockRows),
+                        )
+                    if (fittingIconSizePx >= iconSizeSteps.minimumIconSize()) {
+                        cellContentDimensions.iconSizePx = fittingIconSizePx
+                        cellHeightPx = fittingIconSizePx + labelHeightPx
+                        cellLayoutBorderSpacePx.y =
+                            (sharedHeightPx - fittingIconSizePx * dockRows - cellHeightPx * rows) /
+                                (rows - 1)
+                    }
+                }
+            }
             val cellContentHeight =
                 cellContentDimensions.resizeToFitCellHeight(cellHeightPx, iconSizeSteps)
             iconSizePx = cellContentDimensions.iconSizePx
