@@ -133,8 +133,11 @@ open class PopupContainer<T : ActivityContext>(
         activityContext: ActivityContext,
         itemView: View,
     ) {
-        val wallpapers = WallpaperService.INSTANCE.get(context).getTopWallpapersBlocking()
-        val showCarousel = LauncherPrefs.WALLPAPER_CAROUSEL.get(context) && !wallpapers.isEmpty()
+        // Only the home screen's own menu opens at a position; folders and widgets do not get this.
+        val showCarousel =
+            fixedDragLayerPos != null &&
+                LauncherPrefs.WALLPAPER_CAROUSEL.get(context) &&
+                WallpaperService.INSTANCE.get(context).getTopWallpapersBlocking().isNotEmpty()
         if (Flags.expandableLongPressMenu()) {
             if (showCarousel) {
                 inflateAndAdd<ViewGroup>(R.layout.wallpaper_options_popup, this)
