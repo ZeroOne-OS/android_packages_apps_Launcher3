@@ -38,7 +38,6 @@ import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.createWorksp
 import com.android.launcher3.deviceprofile.parser.DisplayOptionSpec
 import com.android.launcher3.display.LauncherDisplayInfo
 import com.android.launcher3.model.data.ItemInfo
-import com.android.launcher3.qsb.OSEManager
 import com.android.launcher3.responsive.CalculatedCellSpec
 import com.android.launcher3.responsive.CalculatedResponsiveSpec
 import com.android.launcher3.responsive.HotseatSpecsProvider
@@ -227,7 +226,6 @@ class DeviceProfileBuilder(
                 .scaledByUser()
         val prefs = inv.launcherPrefs
         val isQsbVisible = Utilities.showQSB(context)
-        val isOseEnabled = OSEManager.isOseWidgetEnabled(context) && isQsbVisible
         val hotseatProfileInitialValues =
             createHotseatProfileInitialValues(
                 /*deviceProperties*/
@@ -240,7 +238,8 @@ class DeviceProfileBuilder(
                 isVerticalBarLayout, /*responsiveWorkspaceCellSpec*/
                 responsiveWorkspaceCellSpec,
                 showQsbInHotseat,
-                isOseEnabled,
+                // Our search bar opens Google by itself: it needs no search engine to be picked
+                /*isOseEnabled*/ isQsbVisible,
             )
         var allAppsTopPadding = deviceProperties.insets.top
         val numFolderRows = inv.numFolderRows[typeIndex]
