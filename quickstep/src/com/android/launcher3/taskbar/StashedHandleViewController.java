@@ -38,8 +38,6 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Outline;
 import android.graphics.Rect;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 
@@ -141,8 +139,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     private float mVerticalMaxShift;
     private float mHorizontalShiftStep;
     private float mVerticalShiftStep;
-    private final Handler mUiHandler = new Handler(Looper.getMainLooper());
     private boolean mBurnInProtectionEnabled;
+    private boolean mBurnInDestroyed;
     private long mBurnInShiftIntervalMs;
     private final LauncherPrefChangeListener mBurnInPrefListener;
 
@@ -150,25 +148,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
             StashedHandleView stashedHandleView) {
         mActivityRef = new WeakReference<>(activity);
         mPrefs = LauncherPrefs.get(activity);
-        mBurnInPrefListener = key -> {
-            if (LauncherPrefs.NAVBAR_BURN_IN_PROTECTION.getSharedPrefKey().equals(key)) {
-                mBurnInProtectionEnabled = mPrefs.get(LauncherPrefs.NAVBAR_BURN_IN_PROTECTION);
-                if (mBurnInProtectionEnabled) {
-                    startBurnInTimer();
-                } else {
-                    stopBurnInTimer();
-                    mTranslationXForBurnIn = 0;
-                    mTranslationYForBurnIn = 0;
-                    updateTranslationY();
-                }
-            } else if (LauncherPrefs.NAVBAR_BURN_IN_INTERVAL.getSharedPrefKey().equals(key)) {
-                mBurnInShiftIntervalMs = mPrefs.get(LauncherPrefs.NAVBAR_BURN_IN_INTERVAL) * 1000L;
-                if (mBurnInProtectionEnabled) {
-                    stopBurnInTimer();
-                    startBurnInTimer();
-                }
-            }
-        };
+        mBurnInPrefListener =
+                key -> getTaskbarUiThread().execute(() -> onBurnInPrefChanged(key));
         mStashedHandleView = stashedHandleView;
         mTaskbarStashedHandleAlpha = new MultiValueAlpha(mStashedHandleView, NUM_ALPHA_CHANNELS);
         mTaskbarStashedHandleAlpha.setUpdateVisibility(true);
@@ -335,6 +316,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         }
         mPrefs.removeListener(mBurnInPrefListener,
                 LauncherPrefs.NAVBAR_BURN_IN_PROTECTION, LauncherPrefs.NAVBAR_BURN_IN_INTERVAL);
+        mBurnInDestroyed = true;
         stopBurnInTimer();
     }
 
@@ -549,6 +531,27 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         return mStashedHandleView.getSampledRegion();
     }
 
+    private void onBurnInPrefChanged(String key) {
+        if (mBurnInDestroyed) return;
+        if (LauncherPrefs.NAVBAR_BURN_IN_PROTECTION.getSharedPrefKey().equals(key)) {
+            mBurnInProtectionEnabled = mPrefs.get(LauncherPrefs.NAVBAR_BURN_IN_PROTECTION);
+            if (mBurnInProtectionEnabled) {
+                startBurnInTimer();
+            } else {
+                stopBurnInTimer();
+                mTranslationXForBurnIn = 0;
+                mTranslationYForBurnIn = 0;
+                updateTranslationY();
+            }
+        } else if (LauncherPrefs.NAVBAR_BURN_IN_INTERVAL.getSharedPrefKey().equals(key)) {
+            mBurnInShiftIntervalMs = mPrefs.get(LauncherPrefs.NAVBAR_BURN_IN_INTERVAL) * 1000L;
+            if (mBurnInProtectionEnabled) {
+                stopBurnInTimer();
+                startBurnInTimer();
+            }
+        }
+    }
+
     private void startBurnInTimer() {
         if (!mBurnInProtectionEnabled || mBurnInTimer != null)
             return;
@@ -557,7 +560,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         mBurnInTimer.schedule(new TimerTask() {
             @Override
             public void run() {
-                mUiHandler.post(() -> shiftHandle());
+                // The handle belongs to the taskbar's own thread, not to the main one
+                getTaskbarUiThread().execute(() -> shiftHandle());
             }
         }, 0, mBurnInShiftIntervalMs);
     }
@@ -570,6 +574,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     }
 
     private void shiftHandle() {
+        if (mBurnInTimer == null) return; // stopped while this was on its way
         // Horizontal shift logic
         mTranslationXForBurnIn += mHorizontalShiftStep;
         if (mTranslationXForBurnIn >= mHorizontalMaxShift ||
