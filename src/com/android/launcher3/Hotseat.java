@@ -552,14 +552,16 @@ public class Hotseat extends CellLayout implements Insettable {
         return mIconsAlphaChannels.get(channelId);
     }
 
-    /** Returns the alpha channel for Qsb */
+    /** Returns the alpha channel for Qsb, or null when the search bar is turned off */
+    @Nullable
     public MultiProperty getQsbAlpha(@HotseatQsbAlphaId int channelId) {
-        return mQsbAlphaChannels.get(channelId);
+        return mQsbAlphaChannels != null ? mQsbAlphaChannels.get(channelId) : null;
     }
 
     /**
-     * Returns the QSB inside hotseat
+     * Returns the QSB inside hotseat, or null when the search bar is turned off
      */
+    @Nullable
     public View getQsb() {
         return mQsb;
     }
@@ -585,16 +587,18 @@ public class Hotseat extends CellLayout implements Insettable {
                 "ALPHA_CHANNEL_TASKBAR_STASH",
                 "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
                 "ALPHA_CHANNEL_DESKTOP_FIRST_MODE");
-        mQsbAlphaChannels.dump(
-                prefix + "\t",
-                writer,
-                "mQsbAlphaChannels",
-                "ALPHA_CHANNEL_TASKBAR_ALIGNMENT",
-                "ALPHA_CHANNEL_PREVIEW_RENDERER",
-                "ALPHA_CHANNEL_TASKBAR_STASH",
-                "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
-                "ALPHA_CHANNEL_DESKTOP_FIRST_MODE"
-        );
+        if (mQsbAlphaChannels != null) {
+            mQsbAlphaChannels.dump(
+                    prefix + "\t",
+                    writer,
+                    "mQsbAlphaChannels",
+                    "ALPHA_CHANNEL_TASKBAR_ALIGNMENT",
+                    "ALPHA_CHANNEL_PREVIEW_RENDERER",
+                    "ALPHA_CHANNEL_TASKBAR_STASH",
+                    "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
+                    "ALPHA_CHANNEL_DESKTOP_FIRST_MODE"
+            );
+        }
     }
 
     /**

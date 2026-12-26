@@ -1180,7 +1180,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             // Do not scale hotseat as a whole when taskbar is present, and scale QSB only if it's
             // not inline.
             if (mDeviceProfile.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent()) {
-                if (!mDeviceProfile.getHotseatProfile().isQsbInline()) {
+                if (!mDeviceProfile.getHotseatProfile().isQsbInline()
+                        && hotseat.getQsb() != null) {
                     viewsToAnimate.add(hotseat.getQsb());
                 }
             } else {

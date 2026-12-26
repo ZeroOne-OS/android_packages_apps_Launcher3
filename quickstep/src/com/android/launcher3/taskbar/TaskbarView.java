@@ -438,7 +438,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
             numStaticViews++;
         }
 
-        if (mActivityContext.getDeviceProfile().getHotseatProfile().isQsbInline()) {
+        if (mQsb != null
+                && mActivityContext.getDeviceProfile().getHotseatProfile().isQsbInline()) {
             addView(mQsb, mIsRtl ? numStaticViews : 0);
             mQsb.setVisibility(View.INVISIBLE);
             numStaticViews++;
@@ -475,7 +476,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
     @Override
     public void onDeviceProfileChanged(DeviceProfile dp) {
         mShouldTryStartAlign = mActivityContext.shouldStartAlignTaskbar();
-        ViewGroup.LayoutParams lp = mQsb.getLayoutParams();
+        // The search bar can be turned off, or the Google app can be missing
+        ViewGroup.LayoutParams lp = mQsb != null ? mQsb.getLayoutParams() : null;
         if (lp != null) {
             lp.width = dp.getHotseatProfile().getQsbWidth();
             lp.height = dp.getHotseatProfile().getQsbHeight();
