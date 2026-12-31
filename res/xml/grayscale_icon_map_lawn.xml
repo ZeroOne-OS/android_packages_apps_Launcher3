@@ -2387,7 +2387,6 @@
     <icon drawable="@drawable/dogo" package="app.dogo.com.dogo_android" />
     <icon drawable="@drawable/doku" package="com.dokuwallet.android" />
     <icon drawable="@drawable/dolap" package="com.dolap.android" />
-    <icon drawable="@drawable/dolby" package="org.lunaris.dolby" />
     <icon drawable="@drawable/dolby" package="com.dolby.atmos" />
     <icon drawable="@drawable/dolby" package="co.aospa.dolby" />
     <icon drawable="@drawable/dolby" package="co.aospa.dolby.xiaomi" />
