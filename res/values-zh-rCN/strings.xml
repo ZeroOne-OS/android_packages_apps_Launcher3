@@ -334,4 +334,18 @@
     <string name="delete_screen_body_confirmation" msgid="5879541425091330295">"确认或取消。"</string>
     <string name="delete_screen_cancel" msgid="3249599513198316537">"取消"</string>
     <string name="delete_screen_confirm" msgid="304119244768310497">"确认"</string>
+
+    <!-- Folder styles -->
+    <string name="action_enlarge">放大</string>
+    <string name="action_resize_folder">调整大小</string>
+    <string name="action_minimize">最小化</string>
+    <string name="action_customize_folder">自定义</string>
+    <string name="folder_style_picker_title">文件夹样式</string>
+    <string name="folder_style_hyperos">HyperOS</string>
+    <string name="folder_style_quadrant">四象限</string>
+    <string name="folder_style_grid">网格</string>
+    <string name="folder_style_circle">圆形</string>
+    <string name="folder_style_cover">封面</string>
+    <string name="folder_cover_text_hint">表情符号</string>
+    <string name="auto_add_shortcuts_forced_ios_summary">使用 iOS 应用抽屉样式时无法禁用</string>
 </resources>

@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2016-2025 crDroid Android Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <string name="hotseat_qsb_space_title">搜索栏顶部间距</string>
+    <string name="google_app_not_system_summary">Google 应用未作为系统应用安装，仅从 Play 商店安装不足以使此功能正常工作。</string>
+    <string name="pref_grayscale_icon_map_lawn_title">将 LawnIcons 用作主题图标</string>
+    <string name="pref_grayscale_icon_map_lawn_summary">使用 LawnIcons 作为主题图标，取代原生 Pixel 主题图标\n⚠️ 要应用更改，请重启设备，然后在“壁纸和样式”中关闭并重新启用主题图标功能</string>
+    <string name="recents_clear_all_preserve_active_title">全部清除时保留正在使用的应用</string>
+    <string name="recents_clear_all_preserve_active_summary">按下“全部清除”按钮时，防止正在使用的应用被清除。</string>
+    <string name="recents_select_title">选择</string>
+    <string name="select_no_text">此屏幕上没有可选择的文本</string>
+    <string name="select_copy">复制</string>
+    <string name="select_share">分享</string>
+    <string name="select_search">搜索</string>
+    <string name="select_all">全选</string>
+    <string name="select_copied">已复制</string>
+    <string name="select_hint">触摸词语并拖动以选择更多</string>
+    <string name="overview_gesture_title">最近任务上滑操作</string>
+    <string name="overview_gesture_summary">在最近任务中上滑应用以触发所选操作</string>
+    <string name="overview_gesture_action_title">上滑操作</string>
+    <string name="overview_gesture_action_freeform">以悬浮窗口打开</string>
+    <string name="overview_gesture_action_split_screen">启动分屏</string>
+    <string name="overview_gesture_threshold_title">滑动距离</string>
+    <string name="overview_gesture_threshold_summary">数值越小越容易触发，数值越大需要滑动更长距离</string>
+    <string name="freeform_gesture_threshold_reached">松开以启动悬浮窗口</string>
+    <string name="quickspace_clock_title">显示速览时钟</string>
+    <string name="quickspace_clock_summary">在速览中显示时间</string>
+    <string name="quickspace_clock_color_title">速览时钟颜色</string>
+    <string name="quickspace_clock_color_summary">更改时钟第一个字符的颜色</string>
+    <string name="hide_app_label">隐藏应用</string>
+    <string name="hide_app_toast">%1$s 已隐藏。可在 ZeroLauncher 设置 > 应用抽屉 > 隐藏应用中重新显示</string>
+    <string name="drawer_tab_all">全部</string>
+    <string name="drawer_style_ios">iOS 样式（仅主屏幕）</string>
+    <string name="recents_style_title">最近任务布局样式</string>
+    <string name="recents_style_default">默认</string>
+    <string name="recents_style_stock">缩放效果</string>
+    <string name="recents_style_staple">Kami 样式</string>
+    <string name="recents_style_ios">iOS 样式</string>
+    <string name="recents_style_oxygen">OxygenOS 样式</string>
+    <string name="weather_settings_title">天气设置</string>
+    <string name="weather_settings_summary">设置图标包和天气服务</string>
+    <string name="label_ai_mode">AI 模式</string>
+    <string name="ai_mode_not_available">AI 功能不可用</string>
+    <string name="qsb_outer_opacity_summary">调整搜索栏外形的透明度</string>
+    <string name="custom_seekbar_value">数值：<xliff:g id="v">%s</xliff:g></string>
+    <string name="custom_seekbar_default_value">默认</string>
+    <string name="custom_seekbar_default_value_to_set">默认值：<xliff:g id="v">%s</xliff:g>\n长按以设置</string>
+    <string name="custom_seekbar_default_value_is_set">已设置默认值</string>
+    <string name="navbar_burn_in_protection_title">导航栏防烧屏</string>
+    <string name="navbar_burn_in_protection_summary">定期移动底部导航栏以防止 OLED 烧屏。</string>
+    <string name="navbar_burn_in_interval_title">移动间隔</string>
+    <string name="others_category_label">其他</string>
+    <string name="system_apps_category_label">系统应用</string>
+    <string name="google_apps_category_label">Google 应用</string>
+    <string name="productivity_category_label">效率</string>
+    <string name="news_category_label">新闻</string>
+    <string name="social_category_label">社交</string>
+    <string name="audio_category_label">音频</string>
+    <string name="video_category_label">视频</string>
+    <string name="image_category_label">图像</string>
+    <string name="game_category_label">游戏</string>
+    <string name="finance_category_label">金融</string>
+    <string name="shopping_category_label">购物</string>
+    <string name="tools_category_label">工具</string>
+    <string name="drawer_list_title">默认列表视图</string>
+    <string name="drawer_list_summary">以默认列表视图显示应用，而不是分类文件夹</string>
+    <string name="pref_drawer_list_title">智能自动整理</string>
+    <string name="pref_drawer_list_summary">自动将已安装的应用归入抽屉顶部的分类文件夹</string>
+    <string name="swipe_down_to_lock_title">在任务上向下滑动以切换锁定状态</string>
+    <string name="swipe_down_to_lock_summary">在最近任务卡片上向下滑动可锁定或解锁，防止其被清除</string>
+
+    <!-- Quick Space random messages -->
+    <string-array name="quickspace_psa_morning">
+        <item>早上好！床还在想你，但今天需要你。</item>
+        <item>先喝咖啡，再当大人。</item>
+        <item>起床啦，闪闪发光吧。或者光起床就行，发不发光随意。</item>
+        <item>你的闹钟来电了，它想听你道个歉。</item>
+        <item>再睡五分钟——这场混乱就是这么开始的。</item>
+        <item>今日预报：办成事的概率百分之百。大概吧。</item>
+        <item>你起床了，这本身就是胜利。</item>
+        <item>早餐是最重要的一餐。午餐也是。晚餐也是。</item>
+        <item>太阳都起床了，很遗憾，你也得起来。</item>
+        <item>早上好！请稍候，你的大脑正在加载。</item>
+        <item>做你手机满电时以为的那种人。</item>
+        <item>新的一天，还是同一个你，头发稍微好了一点。也许吧。</item>
+        <item>走，搞钱去！</item>
+        <item>记住：没有人天生爱早起，有些人只是藏得好。</item>
+        <item>伸个懒腰。你的脊柱会说谢谢。</item>
+        <item>醒了，决定想念一个人。随便谁，真的都行。</item>
+        <item>祝大家早上好，除了那个已读不回我的人。</item>
+        <item>又一个日出，又是等不到回复的一天。</item>
+    </string-array>
+    <string-array name="quickspace_psa_noon">
+        <item>到午饭时间了吗？毕竟总有个地方是午饭时间。</item>
+        <item>你的胃发来投诉了，请尽快回复。</item>
+        <item>工作效率下降了百分之四十。已知唯一的解决办法是零食。</item>
+        <item>装作很忙吧，下午还长着呢。</item>
+        <item>喝点水，咖啡不算。</item>
+        <item>一天过了一半，你的待办清单也……等等，并没有。</item>
+        <item>现在睡个午觉，是在做性能优化。</item>
+        <item>你做得比你的收件箱以为的要好。</item>
+        <item>再看一个视频就好。从早上起每小时都这么说。</item>
+        <item>提醒一下：你有腿。站起来活动一分钟吧。</item>
+        <item>午休：唯一一个你从不缺席的会议。</item>
+        <item>只要没着火，都可以等吃完午饭再说。</item>
+        <item>正在缓冲动力……百分之九十九……百分之九十九……百分之九十九……</item>
+        <item>你看起来很棒。不管用了什么办法，继续就对了。</item>
+        <item>今日心情：心已下班，人还在场。</item>
+        <item>还在看对方回没回。剧透：没有。</item>
+        <item>一个人吃午饭，不抱半点希望。</item>
+        <item>你暗恋的人看了你的动态，却一句话没说。太经典了。</item>
+    </string-array>
+    <string-array name="quickspace_psa_early_evening">
+        <item>快到下班时间了，再坚持一下。</item>
+        <item>堵车，不过是全世界都在劝你慢一点。</item>
+        <item>你的沙发等了你一整天，真是个忠实的朋友。</item>
+        <item>是时候问那个永恒的问题了：晚饭吃什么？</item>
+        <item>黄金时刻。光线正好，适合拍一张永远不会发出去的照片。</item>
+        <item>又撑过一天，给自己点个赞吧。</item>
+        <item>零食时间到——晚饭前的非官方时刻。</item>
+        <item>手机还剩百分之二十的电，你的耐心也是。</item>
+        <item>神转折：你今天做的，比你想象的要多。</item>
+        <item>出门走五分钟吧，天空正在显摆呢。</item>
+        <item>现在没人会看你的邮件。大概吧。</item>
+        <item>晚饭计划：想吃，非常想吃，还要配米饭。</item>
+        <item>你不是累，你只是在高清缓冲中。</item>
+        <item>把鞋脱了。自由就是这么一点小事。</item>
+        <item>有人没在无视你的时候，夕阳会更好看。</item>
+        <item>傍晚，是情绪开始醒来的时刻。</item>
+        <item>不是难过，只是专业级怀旧。</item>
+    </string-array>
+    <string-array name="quickspace_psa_evening">
+        <item>沙发、毯子，别的都不要。完美。</item>
+        <item>就再看一集。这话谁都会说，就是没人当真。</item>
+        <item>你的床，比你的闹钟更像朋友。</item>
+        <item>Netflix 问你还在不在看。在。别来烦我们。</item>
+        <item>记得喝水。对，又说一遍。</item>
+        <item>半夜的零食，只要没人看见就零卡路里。</item>
+        <item>明天的计划：明天再说。</item>
+        <item>夜间模式：深色主题配糟糕的决定。</item>
+        <item>今天的成就：你还存在着。干得漂亮。</item>
+        <item>把通知静音吧，它们不是你的老板。</item>
+        <item>晚饭结束了，所以零食在法律上算新的一餐。</item>
+        <item>往下刷没有尽头，但你的睡眠有尽头。</item>
+        <item>对自己好一点。你今天已经做得不错了。</item>
+        <item>在给手机充电？别忘了也给自己充充电。</item>
+        <item>放着悲伤的歌，还管这叫自我关怀。</item>
+        <item>打了一大段话。删了。又打了一遍。又删了。</item>
+        <item>他们在线上，但不是为了你。深呼吸。</item>
+    </string-array>
+    <string-array name="quickspace_psa_midnight">
+        <item>去睡吧，梗图明天还在。</item>
+        <item>已经很晚了，未来的你已经不耐烦了。</item>
+        <item>为什么好点子总在凌晨 2 点冒出来？</item>
+        <item>你的枕头一直在呼唤你，听起来很担心。</item>
+        <item>睡眠是免费的，也是你能得到的最佳升级。</item>
+        <item>还醒着？我也是。咱俩一起扛。</item>
+        <item>咱们就假装你在查什么重要东西吧。</item>
+        <item>凌晨 2 点以后没什么好事，除了夜宵。</item>
+        <item>明天你又会说今晚要早睡。咱俩都懂。</item>
+        <item>冰箱的灯不是手电筒，但咱俩还是站在这儿了。</item>
+        <item>就再刷最后一条。这话听着真耳熟。</item>
+        <item>眼睛需要休息。手机不在乎，但眼睛在乎。</item>
+        <item>今晚你解决不了所有问题，要怪就怪时间吧。</item>
+        <item>凌晨 3 点的大脑：想起 2014 年的那件事了？</item>
+        <item>都凌晨 2 点了，你还在想去年那条消息。</item>
+        <item>有未了的心事，谁还睡觉啊？</item>
+        <item>对方的“最后在线”说明了一切，其实什么都没说。</item>
+        <item>午夜思绪：我 2019 年为什么要说那句话？</item>
+    </string-array>
+    <string-array name="quickspace_psa_random">
+        <item>哟，最近怎么样？</item>
+        <item>又该刷更新了？</item>
+        <item>说真的，你一天要截多少张图？</item>
+        <item>该来点好音乐了。</item>
+        <item>试过关机再开机吗？</item>
+        <item>我是启动器，不是心理医生，不过你说吧。</item>
+        <item>记得看看电量。或者别看，刺激一点。</item>
+        <item>可以在主屏幕设置里关掉这些唠叨。但你为什么要关呢？</item>
+        <item>正在加载俏皮话……请稍候……还在加载……</item>
+        <item>本消息由你自己的手机赞助播出。</item>
+        <item>备份数据。说真的，现在就备份。</item>
+        <item>不，我不会告诉你屏幕使用时间。</item>
+        <item>你的手机有 99 个问题，但没有一个是电池问题。等等。</item>
+        <item>冷知识：你刚刚又看了一眼手机。</item>
+        <item>今天为别人做件好事。或者至少对你的零食好一点。</item>
+        <item>来 Telegram 上跟我们打个招呼。</item>
+        <item>AI 会抢走你的工作吗？至少得先等它学会爱吃米饭。</item>
+        <item>请不要吃手机，它不是零食。</item>
+        <item>有 Bug？那是特性。上报时客气点。</item>
+        <item>一切都好。ROM 很好。你也很好。</item>
+        <item>所谓心烦意乱，不过是信号很差的情绪罢了。</item>
+        <item>我没事。真的没事。请别查我的播放列表。</item>
+        <item>心碎是暂时的，截图是永恒的。</item>
+        <item>被已读不回，但启动器还是会回你。嗨。</item>
+        <item>不是单身，只是和那些从不回消息的人谈异地恋。</item>
+    </string-array>
+</resources>

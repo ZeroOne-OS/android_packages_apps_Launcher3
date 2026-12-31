@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2018-2019 The LineageOS Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+
+    <string name="pref_themed_icons_title">在抽屉中使用主题图标</string>
+    <string name="pref_themed_icons_summary">跟随主屏幕使用的主题图标</string>
+    <string name="pref_suggestions_title">建议</string>
+    <string name="pref_suggestions_summary">用于应用抽屉和主屏幕的建议</string>
+    <string name="trust_apps_manager_name">隐藏和受保护的应用</string>
+    <string name="trust_apps_auth_manager">解锁以管理隐藏和受保护的应用</string>
+    <string name="trust_apps_auth_open_app">验证以打开 %1$s</string>
+    <string name="trust_apps_loading">正在加载\u2026</string>
+    <string name="trust_apps_no_lock_error">请设置安全锁屏以限制应用访问</string>
+    <string name="trust_apps_help">帮助</string>
+    <string name="trust_apps_info_hidden">隐藏应用及其微件不会在抽屉中显示</string>
+    <string name="trust_apps_info_protected">受保护的应用需要验证后才能从启动器打开</string>
+</resources>
