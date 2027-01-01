@@ -267,22 +267,11 @@ constructor(
         // to set the final translationY in onApplyWindowInsets and call it a day.
         renderNode.translationY = -view.top.toFloat() - folderTranslationYFromIme
 
-        if (path != null && !path.isEmpty) {
-            snapshotRendererForFolder.outline.setPath(path)
-            snapshotRendererForFolder.outline.mPath.offset(view.left.toFloat(), view.top.toFloat())
-        } else {
-            snapshotRendererForFolder.outline.setRoundRect(
-                view.left,
-                view.top,
-                view.right,
-                view.bottom,
-                folderCornerRadius,
-            )
-        }
-        snapshotRendererForFolder.outline.offset(0, folderTranslationYFromIme.toInt())
-        renderNode.setOutline(snapshotRendererForFolder.outline)
-        renderNode.setClipToOutline(true)
-
+        // Folder.dispatchDraw() already clips the canvas to the exact folder rounded rect / morph
+        // path. Clipping the RenderNode outline *before* RenderEffect.createBlurEffect causes the
+        // blur kernel to sample transparent pixels outside the outline, feathering the folder edges
+        // into a transparent halo as soon as the open animation finishes.
+        renderNode.setClipToOutline(false)
         renderNode.setRenderEffect(
             RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
         )
@@ -298,10 +287,9 @@ constructor(
         renderNode.translationX = -bounds.left.toFloat()
         renderNode.translationY = -bounds.top.toFloat()
 
-        snapshotRendererForMenu.outline.setRoundRect(bounds, cornerRadius)
-        renderNode.setOutline(snapshotRendererForMenu.outline)
-        renderNode.setClipToOutline(true)
-
+        // ComposePopup already clips the container to its rounded shape; blur unclipped first so
+        // the edges do not feather toward transparent.
+        renderNode.setClipToOutline(false)
         renderNode.setRenderEffect(
             RenderEffect.createBlurEffect(popupBlurRadius, popupBlurRadius, Shader.TileMode.CLAMP)
         )
@@ -323,8 +311,10 @@ constructor(
             d.bounds = bounds
             d.setCornerRadius(pathWrapper.cornerRadius)
         } else {
+            val corner = (view.background as? GradientDrawable)?.cornerRadius
+                ?.takeIf { it > 0f } ?: folderCornerRadius
             d.setBounds(0, 0, view.width, view.height)
-            d.setCornerRadius(folderCornerRadius)
+            d.setCornerRadius(corner)
         }
         d.draw(canvas)
     }

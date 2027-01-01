@@ -42,6 +42,7 @@ import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Trace;
@@ -293,6 +294,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     @Nullable
     private final DockStyle.GlassRimDrawable mGlassRim;
     private final Rect mTmpRimBounds = new Rect();
+    private final Path mOpenClipPath = new Path();
     private final BoxSelectionHelper mBoxSelectionHelper;
     private final BlurBackgroundHelper mBlurBackgroundHelper;
 
@@ -2056,13 +2058,28 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 super.dispatchDraw(canvas);
             }
         } else {
+            int w = getWidth();
+            int h = getHeight();
+            if (w > 0 && h > 0) {
+                Rect bgBounds = mBackground.getBounds();
+                if (bgBounds.width() != w || bgBounds.height() != h) {
+                    mBackground.setBounds(0, 0, w, h);
+                }
+            }
+            float cornerRadius = mBackground.getCornerRadius();
+            int count = canvas.save();
+            mOpenClipPath.rewind();
+            mOpenClipPath.addRoundRect(0f, 0f, w, h, cornerRadius, cornerRadius, Path.Direction.CW);
+            canvas.clipPath(mOpenClipPath);
+
             mBlurBackgroundHelper.drawFolderBlur(canvas, null, this);
             mBackground.draw(canvas);
             if (mGlassRim != null) {
                 mGlassRim.setBounds(mBackground.getBounds());
-                mGlassRim.setCornerRadius(mBackground.getCornerRadius());
+                mGlassRim.setCornerRadius(cornerRadius);
                 mGlassRim.draw(canvas);
             }
+            canvas.restoreToCount(count);
 
             super.dispatchDraw(canvas);
         }
