@@ -387,8 +387,8 @@ constructor(
     ) : Drawable() {
         private val clipPath = Path()
         private val rectF = RectF()
-        private val viewLoc = IntArray(2)
-        private val dragLoc = IntArray(2)
+        private val viewLoc = kotlin.IntArray(2)
+        private val dragLoc = kotlin.IntArray(2)
         private val radiiArray = floatArrayOf(
             cornerRadii.topLeft, cornerRadii.topLeft,
             cornerRadii.topRight, cornerRadii.topRight,
