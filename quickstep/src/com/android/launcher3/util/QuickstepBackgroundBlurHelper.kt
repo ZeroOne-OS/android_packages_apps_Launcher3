@@ -21,11 +21,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Picture
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderEffect
@@ -353,13 +355,88 @@ constructor(
 
         val viewRoot = activityContext.dragLayer.viewRootImpl ?: return
         val surface = surfaceDrawable.mutate()
+        val cornerRadii = getPopupCornerRadii(surface, view)
         val blurDrawable = viewRoot.createBackgroundBlurDrawable()?.apply {
             setBlurRadius(popupBlurRadius.toInt())
-            getPopupCornerRadii(surface, view).applyTo(this)
+            cornerRadii.applyTo(this)
             setVisible(true, false)
         } ?: return
-        view.background = LayerDrawable(arrayOf(blurDrawable, surface))
+        val workspaceBlurDrawable = WorkspaceMenuBlurDrawable(view, cornerRadii)
+        view.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    blurDrawable.setVisible(false, false)
+                    v.removeOnAttachStateChangeListener(this)
+                }
+            }
+        )
+        view.background = LayerDrawable(arrayOf(blurDrawable, workspaceBlurDrawable, surface))
         view.invalidate()
+    }
+
+    /**
+     * Draws the blurred workspace snapshot behind View-based popup cards (e.g. wallpaper carousel,
+     * OptionsPopupView, legacy shortcut containers) so widgets and home-screen icons behind the
+     * card blur seamlessly alongside SurfaceFlinger's cross-window wallpaper blur.
+     */
+    private inner class WorkspaceMenuBlurDrawable(
+        private val targetView: View,
+        private val cornerRadii: PopupCornerRadii,
+    ) : Drawable() {
+        private val clipPath = Path()
+        private val rectF = RectF()
+        private val viewLoc = IntArray(2)
+        private val dragLoc = IntArray(2)
+        private val radiiArray = floatArrayOf(
+            cornerRadii.topLeft, cornerRadii.topLeft,
+            cornerRadii.topRight, cornerRadii.topRight,
+            cornerRadii.bottomRight, cornerRadii.bottomRight,
+            cornerRadii.bottomLeft, cornerRadii.bottomLeft,
+        )
+
+        override fun draw(canvas: Canvas) {
+            val renderNode = snapshotRendererForMenu.workspaceBlurRenderNode
+            if (
+                !isPopupBlurEnabled() ||
+                snapshotRendererForMenu.isTakingSnapshot ||
+                !renderNode.hasDisplayList() ||
+                popupBlurRadius <= 0f
+            ) {
+                return
+            }
+            val b = bounds
+            if (b.isEmpty) return
+
+            targetView.getLocationInWindow(viewLoc)
+            activityContext.dragLayer.getLocationInWindow(dragLoc)
+            renderNode.translationX = -(viewLoc[0] - dragLoc[0]).toFloat()
+            renderNode.translationY = -(viewLoc[1] - dragLoc[1]).toFloat()
+            renderNode.setClipToOutline(false)
+            renderNode.setRenderEffect(
+                RenderEffect.createBlurEffect(
+                    popupBlurRadius,
+                    popupBlurRadius,
+                    Shader.TileMode.CLAMP,
+                )
+            )
+
+            rectF.set(b)
+            clipPath.rewind()
+            clipPath.addRoundRect(rectF, radiiArray, Path.Direction.CW)
+            val saveCount = canvas.save()
+            canvas.clipPath(clipPath)
+            canvas.drawRenderNode(renderNode)
+            canvas.restoreToCount(saveCount)
+        }
+
+        override fun setAlpha(alpha: Int) {}
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
     private data class PopupCornerRadii(

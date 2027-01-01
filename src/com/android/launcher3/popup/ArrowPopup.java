@@ -366,6 +366,9 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
      * Shows the popup at the desired location.
      */
     public void show() {
+        if (canBlurBackground()) {
+            mBlurBackgroundHelper.prepareToOpenContextualMenu();
+        }
         setupForDisplay();
         assignMarginsAndBackgrounds(this);
         if (shouldAddArrow()) {
