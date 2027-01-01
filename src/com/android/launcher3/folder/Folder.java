@@ -2043,8 +2043,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             if (mGlassRim != null) {
                 mClipPath.getBounds().roundOut(mTmpRimBounds);
                 mGlassRim.setBounds(mTmpRimBounds);
-                mGlassRim.setCornerRadius(mClipPath.getCornerRadius());
-                mGlassRim.draw(canvas);
+                mGlassRim.drawPath(canvas, mClipPath.getPath());
             }
 
             if (!mIsAnimatingClosed) {

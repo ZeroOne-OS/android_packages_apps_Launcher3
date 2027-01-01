@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
@@ -303,6 +304,20 @@ object DockStyle {
             if (rect.width() <= 0f || rect.height() <= 0f || currentAlpha == 0) return
             val clampedRadius = cornerRadiusPx.coerceAtMost(minOf(rect.width(), rect.height()) / 2f)
             canvas.drawRoundRect(rect, clampedRadius, clampedRadius, paint)
+        }
+
+        /**
+         * Strokes [path] directly while the canvas is already clipped to [path]. Drawing at twice
+         * the stroke width keeps an exact [strokeWidthPx] inner rim around any morphing shape
+         * (squircle, circle, teardrop, rounded rect) without subpixel clip-out during folder
+         * open/close animations.
+         */
+        fun drawPath(canvas: Canvas, path: Path) {
+            if (rect.width() <= 0f || rect.height() <= 0f || currentAlpha == 0) return
+            val prevWidth = paint.strokeWidth
+            paint.strokeWidth = strokeWidthPx * 2f
+            canvas.drawPath(path, paint)
+            paint.strokeWidth = prevWidth
         }
 
         override fun setAlpha(alpha: Int) {

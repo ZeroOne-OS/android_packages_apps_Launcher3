@@ -250,9 +250,11 @@ interface ShapeDelegate {
                             cornerR = endRadius,
                         ),
                 )
+            val startRadius = startRect.width() * 0.25f
             val pathProvider = { progress: Float, path: PathWrapper ->
                 path.path.set(morph.toPath(progress, path.path))
                 path.estimateBoundsFromPath()
+                path.cornerRadius = (1 - progress) * startRadius + progress * endRadius
             }
             return if (useFolderSpringAnimation(target)) {
                 ClipSpringAnimBuilder(target, pathProvider).toAnim(isReversed)
