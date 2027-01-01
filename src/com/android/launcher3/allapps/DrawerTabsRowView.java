@@ -26,6 +26,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.LauncherPrefChangeListener;
@@ -287,8 +288,14 @@ public class DrawerTabsRowView extends HorizontalScrollView implements FloatingH
         ActivityAllAppsContainerView<?> appsView = mActivityContext.getAppsView();
         if (appsView == null) return;
         appsView.setDrawerTabFilter(tab == null ? null : tab.filter);
-        if (scrollToTop && appsView.getActiveRecyclerView() != null) {
-            appsView.getActiveRecyclerView().scrollToTop();
+        AllAppsRecyclerView rv = appsView.getActiveRecyclerView();
+        if (scrollToTop && rv != null) {
+            rv.stopScroll();
+            RecyclerView.LayoutManager lm = rv.getLayoutManager();
+            if (lm instanceof LinearLayoutManager llm) {
+                llm.scrollToPositionWithOffset(0, 0);
+            }
+            rv.scrollToTop();
         }
     }
 

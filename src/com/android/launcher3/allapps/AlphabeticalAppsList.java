@@ -101,6 +101,8 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
     // The set of apps from the system
     private final List<AppInfo> mApps = new ArrayList<>();
     private final List<AppInfo> mPrivateApps = new ArrayList<>();
+    private int mAdapterUpdateGeneration = 0;
+    private boolean mPendingSyncTabUpdate = false;
     @Nullable
     private final AllAppsStore mAllAppsStore;
 
@@ -165,6 +167,7 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
             return;
         }
         mTabFilter = tabFilter;
+        mPendingSyncTabUpdate = true;
         onAppsUpdated();
     }
 
@@ -413,19 +416,29 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
             mNumAppRowsInAdapter = rowIndex + 1;
         }
 
+        boolean syncUpdate = mPendingSyncTabUpdate;
+        mPendingSyncTabUpdate = false;
         if (mAdapter != null) {
-            final List<AdapterItem> oldItemsSnapshot = oldItems;
-            final List<AdapterItem> newItemsSnapshot = new ArrayList<>(mAdapterItems);
-            DATA_HELPER_EXECUTOR.execute(() -> {
-                DiffUtil.DiffResult diffResult =
-                        DiffUtil.calculateDiff(
-                                new MyDiffCallback(oldItemsSnapshot, newItemsSnapshot), false);
-                MAIN_EXECUTOR.execute(() -> {
-                    if (mAdapter != null) {
-                        diffResult.dispatchUpdatesTo(mAdapter);
-                    }
+            final int generation = ++mAdapterUpdateGeneration;
+            if (syncUpdate) {
+                // Switching drawer tabs replaces the dataset; apply synchronously so the
+                // RecyclerView does not stay anchored to an old item pushed to the bottom
+                // when async DiffUtil inserts the rest of the "All" list above it.
+                mAdapter.notifyDataSetChanged();
+            } else {
+                final List<AdapterItem> oldItemsSnapshot = oldItems;
+                final List<AdapterItem> newItemsSnapshot = new ArrayList<>(mAdapterItems);
+                DATA_HELPER_EXECUTOR.execute(() -> {
+                    DiffUtil.DiffResult diffResult =
+                            DiffUtil.calculateDiff(
+                                    new MyDiffCallback(oldItemsSnapshot, newItemsSnapshot), false);
+                    MAIN_EXECUTOR.execute(() -> {
+                        if (mAdapter != null && generation == mAdapterUpdateGeneration) {
+                            diffResult.dispatchUpdatesTo(mAdapter);
+                        }
+                    });
                 });
-            });
+            }
         }
     }
 
