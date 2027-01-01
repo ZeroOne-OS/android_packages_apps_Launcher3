@@ -1061,9 +1061,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         int color = BlurBackgroundHelper.Companion.getBlurPanelColor(mActivityContext.asContext(),
                 isBackgroundBlurEnabled());
-        return !isBackgroundBlurEnabled() && isFullscreenStyle()
-                ? AppDrawerStyle.applyDrawerOpacity(getContext(), color)
-                : color;
+        int opacity = Translucency.opacity(
+                getContext(), LauncherPrefs.APP_DRAWER_OPACITY.get(getContext()));
+        if (opacity >= 100) {
+            return color;
+        }
+        int scaledAlpha = Math.round(Color.alpha(color) * (opacity / 100f));
+        return ColorUtils.setAlphaComponent(color, scaledAlpha);
     }
 
     boolean isBackgroundBlurEnabled() {

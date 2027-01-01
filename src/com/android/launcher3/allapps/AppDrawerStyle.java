@@ -138,12 +138,13 @@ public final class AppDrawerStyle {
         if (LauncherPrefs.ALL_APPS_DARK_TEXT.get(context)) {
             return context.getColor(R.color.all_apps_label_color_dark_forced);
         }
-        if (!isCustomColorEnabled(context)) {
-            return Themes.getAttrColor(context, android.R.attr.textColorPrimary);
-        }
-        if (LauncherPrefs.APP_DRAWER_OPACITY.get(context) <= LOW_OPACITY_THRESHOLD) {
+        if (Translucency.opacity(context, LauncherPrefs.APP_DRAWER_OPACITY.get(context))
+                <= LOW_OPACITY_THRESHOLD) {
             // Mostly wallpaper shows through; use the same text color as the home screen.
             return Themes.getAttrColor(context, R.attr.workspaceTextColor);
+        }
+        if (!isCustomColorEnabled(context)) {
+            return Themes.getAttrColor(context, android.R.attr.textColorPrimary);
         }
         return getContrastingContentColor(context, getCustomBackgroundColor(context));
     }

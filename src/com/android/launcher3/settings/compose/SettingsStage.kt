@@ -446,7 +446,7 @@ private fun BoxScope.Drawer(env: SettingsEnv, focus: Page?, onOpen: (Page) -> Un
             .padding(top = top)
             .fillMaxSize()
             .background(
-                colors.surfaceContainer.copy(alpha = 0.35f + 0.65f * prefs.int("pref_app_drawer_opacity", 100) / 100f), sheet,
+                colors.surfaceContainer.copy(alpha = prefs.int("pref_app_drawer_opacity", 100) / 100f), sheet,
             ),
     )
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
