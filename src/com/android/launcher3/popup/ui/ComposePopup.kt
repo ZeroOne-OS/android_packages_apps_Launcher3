@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +72,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.android.launcher3.Flags.enableBlurForComposeMenus
 import com.android.launcher3.R
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemHeight
@@ -315,8 +315,12 @@ fun ExpandableContainer(
             cornerRadiusInPx,
         )
     }
+    DisposableEffect(blurDrawable) {
+        onDispose { blurDrawable?.setVisible(false, false) }
+    }
+    val popupBlurEnabled = blurBackgroundHelper.isPopupBlurEnabled()
     val crossWindowBlurModifier =
-        if (blurBackgroundHelper.isBlurEnabled())
+        if (popupBlurEnabled)
             Modifier.drawBehind {
                 drawIntoCanvas { canvas ->
                     blurBackgroundHelper.drawBlurForContextualMenu(
@@ -349,7 +353,7 @@ fun ExpandableContainer(
                 }
                 .then(crossWindowBlurModifier ?: Modifier)
                 .background(
-                    if (blurBackgroundHelper.isBlurEnabled() && enableBlurForComposeMenus()) {
+                    if (popupBlurEnabled) {
                         Color(
                             BlurBackgroundHelper.Companion.getBlurPanelColorWithSE0(context, true)
                         )

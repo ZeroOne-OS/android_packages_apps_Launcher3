@@ -282,9 +282,7 @@ open class PopupContainer<T : ActivityContext>(
 
     override fun getMinContentHeight(): Int = composePopupHeight
 
-    // The compose menu has a solid background unless its own blur is on: keep the parts alike.
-    override fun canBlurBackground(): Boolean =
-        super.canBlurBackground() && (composePopupHeight == 0 || Flags.enableBlurForComposeMenus())
+    override fun canBlurBackground(): Boolean = super.canBlurBackground()
 
     @CallSuper
     override fun handleClose(animate: Boolean) {

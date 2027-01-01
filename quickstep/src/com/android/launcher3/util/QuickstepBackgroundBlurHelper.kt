@@ -43,7 +43,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.allViews
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
-import com.android.launcher3.Flags.enableBlurForComposeMenus
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherState
@@ -200,7 +199,7 @@ constructor(
     }
 
     override fun prepareToOpenContextualMenu() {
-        if (!isBlurEnabled() || !enableBlurForComposeMenus()) {
+        if (!isPopupBlurEnabled()) {
             return
         }
 
@@ -235,11 +234,7 @@ constructor(
         bounds: Rect,
         cornerRadius: Float,
     ) {
-        if (
-            !isBlurEnabled() ||
-                !enableBlurForComposeMenus() ||
-                snapshotRendererForMenu.isTakingSnapshot
-        ) {
+        if (!isPopupBlurEnabled() || snapshotRendererForMenu.isTakingSnapshot) {
             return
         }
 
@@ -353,21 +348,7 @@ constructor(
             folderBlurRadius
         }
 
-    override fun isPopupBlurEnabled(): Boolean = isBlurEnabled() && isHomescreen()
-
-    private fun isHomescreen(): Boolean {
-        (activityContext as? Launcher)?.let { launcher ->
-            if (launcher.isInState(LauncherState.ALL_APPS)) {
-                return false
-            }
-        }
-        activityContext.appsView?.let { appsView ->
-            if (appsView.isInAllApps) {
-                return false
-            }
-        }
-        return true
-    }
+    override fun isPopupBlurEnabled(): Boolean = isBlurEnabled()
 
     override fun applyPopupBlurBackground(view: View) {
         if (!isPopupBlurEnabled()) {

@@ -19,7 +19,6 @@ package com.android.launcher3.popup;
 import static com.android.app.animation.Interpolators.EMPHASIZED_ACCELERATE;
 import static com.android.app.animation.Interpolators.EMPHASIZED_DECELERATE;
 import static com.android.app.animation.Interpolators.LINEAR;
-import static com.android.launcher3.Flags.enableBlurForComposeMenus;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -425,8 +424,7 @@ public abstract class ArrowPopup<T extends ActivityContext> extends AbstractFloa
                     mOutlineRadius, getMeasuredWidth(), getMeasuredHeight(),
                     mArrowOffsetHorizontal, -mArrowOffsetVertical,
                     !mIsAboveIcon, mIsLeftAligned,
-                    mActivityContext.getActivityComponent().getBlurBackgroundHelper()
-                            .isBlurEnabled() && enableBlurForComposeMenus()
+                    mBlurBackgroundHelper.isPopupBlurEnabled()
                             ? BlurBackgroundHelper.Companion.getBlurPanelColorWithSE0(
                             mActivityContext.asContext(), true)
                             : mArrowColor));
