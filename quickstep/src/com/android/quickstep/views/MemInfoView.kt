@@ -21,6 +21,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Debug
 import android.os.Handler
@@ -42,6 +43,7 @@ import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.launcher3.util.MultiValueAlpha
 import com.android.launcher3.util.NavigationMode
+import com.android.launcher3.util.Themes
 
 import java.io.BufferedReader
 import java.io.FileReader
@@ -73,6 +75,12 @@ class MemInfoView(context: Context, attrs: AttributeSet?) :
 
     init {
         setListener(context)
+        updateTextContrast()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateTextContrast()
     }
 
     override fun setVisibility(visibility: Int) {
@@ -84,6 +92,7 @@ class MemInfoView(context: Context, attrs: AttributeSet?) :
         super.setVisibility(vis)
 
         if (vis == VISIBLE) {
+            updateTextContrast()
             startMemoryMonitoring()
         } else {
             stopMemoryMonitoring()
@@ -92,7 +101,22 @@ class MemInfoView(context: Context, attrs: AttributeSet?) :
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        updateTextContrast()
         updateVerticalMargin(DisplayController.getNavigationMode(context))
+    }
+
+    private fun updateTextContrast() {
+        val scrimColor = Themes.getAttrColor(context, R.attr.overviewScrimColor)
+        if (Color.alpha(scrimColor) >= 0xC0) {
+            setTextColor(context.getColor(R.color.overview_button))
+            setShadowLayer(0f, 0f, 0f, 0)
+        } else {
+            val textColor = Themes.getAttrColor(context, R.attr.workspaceTextColor)
+            val shadowColor = Themes.getAttrColor(context, R.attr.workspaceShadowColor)
+            setTextColor(textColor)
+            val density = resources.displayMetrics.density
+            setShadowLayer(2f * density, 0f, 1f * density, shadowColor)
+        }
     }
 
     override fun setInsets(insets: Rect) {
