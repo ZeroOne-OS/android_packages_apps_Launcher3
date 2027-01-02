@@ -299,19 +299,15 @@ class ScalingWorkspaceRevealAnim(
                     Log.d(TAG, "onAnimationEnd, workspace and hotseat are visible")
                     // Ensure that the workspace and the hotseat are visible at the end
                     // of the animation regardless of what happens with this animation
-                    // itself.
+                    // itself (including when cancelled before alpha rises above 0, where
+                    // setViewAlpha left visibility INVISIBLE).
                     workspace.alpha = MAX_ALPHA
                     hotseat.alpha = MAX_ALPHA
-                    if (!hotseat.isVisible || !workspace.isVisible) {
-                        Log.e(
-                            TAG,
-                            "Unexpected invisibility after animation end:" +
-                                " workspace.isVisible=${workspace.isVisible}" +
-                                ", workspace.alpha=${workspace.alpha}" +
-                                ", hotseat.isVisible=${hotseat.isVisible}" +
-                                ", hotseat.alpha=${hotseat.alpha}",
-                            Exception(),
-                        )
+                    if (!workspace.isVisible) {
+                        workspace.visibility = View.VISIBLE
+                    }
+                    if (!hotseat.isVisible) {
+                        hotseat.visibility = View.VISIBLE
                     }
 
                     workspace.setLayerType(View.LAYER_TYPE_NONE, null)
@@ -347,7 +343,7 @@ class ScalingWorkspaceRevealAnim(
         }
         val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
         if (!parent.isValid) {
-            Log.e(TAG, "Parent surface is not ready at the moment. Can't apply blur.")
+            Log.d(TAG, "Parent surface is not ready at the moment. Can't apply blur.")
             return
         }
         val blurLayer =
