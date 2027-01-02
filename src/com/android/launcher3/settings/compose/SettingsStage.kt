@@ -379,11 +379,10 @@ private fun DockSign(env: SettingsEnv, look: Look) {
         else -> Modifier
     }
     val panel = !pill && prefs.bool("pref_show_hotseat_bg", false)
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val qsbGap = ((prefs.int("pref_hotseat_qsb_space", 22) - 10) / 90f * 15f + 3f)
+        .coerceIn(3f, 18f).dp
+    val showSearch = env.google && prefs.bool("pref_dock_search", true)
+    val iconsRow: @Composable () -> Unit = {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -402,7 +401,9 @@ private fun DockSign(env: SettingsEnv, look: Look) {
         ) {
             for (app in 6..9) AppSign(app, 34.dp * look.scale.coerceAtMost(1.1f), look.shape, look.themed)
         }
-        if (env.google && prefs.bool("pref_dock_search", true)) {
+    }
+    val searchBar: @Composable () -> Unit = {
+        if (showSearch) {
             Row(
                 Modifier
                     .fillMaxWidth(if (pill) 0.56f else 1f)
@@ -422,6 +423,19 @@ private fun DockSign(env: SettingsEnv, look: Look) {
                     Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = ink, modifier = Modifier.size(15.dp))
                 }
             }
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(qsbGap, Alignment.Bottom),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (pill) {
+            searchBar()
+            iconsRow()
+        } else {
+            iconsRow()
+            searchBar()
         }
     }
 }

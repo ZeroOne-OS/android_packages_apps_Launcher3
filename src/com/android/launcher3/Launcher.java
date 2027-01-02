@@ -1187,6 +1187,7 @@ public class Launcher extends StatefulActivity<LauncherState>
     protected void onResume() {
         TraceHelper.INSTANCE.beginSection(ON_RESUME_EVT);
         super.onResume();
+        LauncherAppState.INSTANCE.executeIfCreated(LauncherAppState::checkIfRestartNeeded);
         if (mQuickSpace != null) {
             mQuickSpace.onResume();
         }
